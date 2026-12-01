@@ -51,8 +51,10 @@ public class TermuxAPIAppSharedPreferences extends AppSharedPreferences {
      * @return Returns the {@link TermuxAPIAppSharedPreferences}. This will {@code null} if an exception is raised.
      */
     public static TermuxAPIAppSharedPreferences build(@NonNull final Context context, final boolean exitAppOnError) {
-        Context termuxAPIPackageContext = TermuxUtils.getContextForPackageOrExitApp(context, TermuxConstants.TERMUX_API_PACKAGE_NAME, exitAppOnError);
-        // TermuxPlus: the Termux:API app is merged into the main app, so fall back to our own context.
+        // TermuxPlus: the Termux:API app is merged into the main app. Never call
+        // getContextForPackageOrExitApp() here because it would show an error dialog and exit the
+        // app when the (no longer separate) com.termux.api package is absent.
+        Context termuxAPIPackageContext = PackageUtils.getContextForPackage(context, TermuxConstants.TERMUX_API_PACKAGE_NAME);
         if (termuxAPIPackageContext == null)
             termuxAPIPackageContext = context;
         return new TermuxAPIAppSharedPreferences(termuxAPIPackageContext);
