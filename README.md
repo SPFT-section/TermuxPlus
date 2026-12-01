@@ -41,10 +41,15 @@ APK ที่ build จาก CI เป็น **debug signing** เหมาะ�
 ```bash
 tools/patch-termux-api-deb.sh
 ./gradlew :app:assembleDebug
-# APK: app/build/outputs/apk/debug/TermuxPlus_*_arm64-v8a.apk
+# APK: app/build/outputs/apk/debug/TermuxPlus_*.apk
 ```
 
 หรือ push ขึ้น GitHub แล้วให้ `.github/workflows/build.yml` build ให้อัตโนมัติ
+
+> **หมายเหตุสำหรับ build บนเครื่อง arm64 เอง** (เช่นใน Termux/proot): NDK ทางการมีแต่ toolchain
+> `linux-x86_64` จึงรัน `ndk-build`/`llvm-strip` ไม่ได้ ใช้ `TERMUXPLUS_PREBUILT_NATIVE=1`
+> เพื่อข้าม ndk-build แล้วแพ็ก `.so` ที่เตรียมไว้ใน `*/src/main/jniLibs/` แทน
+> (ไฟล์เหล่านี้ถูก ignore ไม่ได้อยู่ใน repo — ต้อง compile เองหรือใช้ GitHub Actions)
 
 ## โครงสร้าง
 

@@ -10,6 +10,11 @@ ext {
     // by replacing $PREFIX since app code is dependant on the variant used to build the APK.
     // Currently supported values are: [ "apt-android-7" "apt-android-5" ]
     packageVariant = System.getenv("TERMUX_PACKAGE_VARIANT") ?: "apt-android-7" // Default: "apt-android-7"
+
+    // Set TERMUXPLUS_PREBUILT_NATIVE=1 to skip ndk-build and package the .so from
+    // app/src/main/jniLibs instead. Used for local arm64 builds where the official NDK
+    // toolchain (x86_64 only) cannot run; CI and release builds use the real NDK.
+    prebuiltNativeLibs = System.getenv("TERMUXPLUS_PREBUILT_NATIVE") == "1"
 }
 
 android {
@@ -54,17 +59,19 @@ android {
         buildConfigField "String", "TERMUX_PACKAGE_VARIANT", "\"" + project.ext.packageVariant + "\"" // Used by TermuxApplication class
 
         manifestPlaceholders.TERMUX_PACKAGE_NAME = "com.termux"
-        manifestPlaceholders.TERMUX_APP_NAME = "Termux"
-        manifestPlaceholders.TERMUX_API_APP_NAME = "Termux:API"
-        manifestPlaceholders.TERMUX_BOOT_APP_NAME = "Termux:Boot"
+        manifestPlaceholders.TERMUX_APP_NAME = "TermuxPlus"
+        manifestPlaceholders.TERMUX_API_APP_NAME = "TermuxPlus API"
+        manifestPlaceholders.TERMUX_BOOT_APP_NAME = "TermuxPlus Boot"
         manifestPlaceholders.TERMUX_FLOAT_APP_NAME = "Termux:Float"
         manifestPlaceholders.TERMUX_STYLING_APP_NAME = "Termux:Styling"
         manifestPlaceholders.TERMUX_TASKER_APP_NAME = "Termux:Tasker"
         manifestPlaceholders.TERMUX_WIDGET_APP_NAME = "Termux:Widget"
 
-        externalNativeBuild {
-            ndkBuild {
-                cFlags "-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fno-stack-protector", "-Wl,--gc-sections"
+        if (!prebuiltNativeLibs) {
+            externalNativeBuild {
+                ndkBuild {
+                    cFlags "-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fno-stack-protector", "-Wl,--gc-sections"
+                }
             }
         }
 
@@ -103,14 +110,25 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 
-    externalNativeBuild {
-        ndkBuild {
-            path "src/main/cpp/Android.mk"
+    if (!prebuiltNativeLibs) {
+        externalNativeBuild {
+            ndkBuild {
+                path "src/main/cpp/Android.mk"
+            }
         }
     }
 
     lint {
         disable 'ProtectedPermissions'
+    }
+
+    // Local arm64 builds cannot run the NDK's x86_64 llvm-strip; keep the .so untouched.
+    if (prebuiltNativeLibs) {
+        packaging {
+            jniLibs {
+                keepDebugSymbols.add("**/*.so")
+            }
+        }
     }
 
     testOptions {

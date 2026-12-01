@@ -1,6 +1,9 @@
 apply plugin: 'com.android.library'
 apply plugin: 'maven-publish'
 
+// TERMUXPLUS_PREBUILT_NATIVE=1: use the .so files in src/main/jniLibs (local arm64 builds).
+def prebuiltNativeLibs = System.getenv("TERMUXPLUS_PREBUILT_NATIVE") == "1"
+
 android {
     namespace = "com.termux.shared"
 
@@ -36,9 +39,11 @@ android {
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        externalNativeBuild {
-            ndkBuild {
-                cppFlags ''
+        if (!prebuiltNativeLibs) {
+            externalNativeBuild {
+                ndkBuild {
+                    cppFlags ''
+                }
             }
         }
     }
@@ -58,9 +63,11 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 
-    externalNativeBuild {
-        ndkBuild {
-            path file('src/main/cpp/Android.mk')
+    if (!prebuiltNativeLibs) {
+        externalNativeBuild {
+            ndkBuild {
+                path file('src/main/cpp/Android.mk')
+            }
         }
     }
 
