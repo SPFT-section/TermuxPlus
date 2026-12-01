@@ -1,0 +1,13 @@
+.gradle/
+build/
+app/build/
+api/build/
+boot/build/
+termux-shared/build/
+terminal-view/build/
+terminal-emulator/build/
+local.properties
+*.iml
+.idea/
+app/src/main/cpp/bootstrap-*.zip
+app/src/main/assets/termuxplus/termux-api.deb
