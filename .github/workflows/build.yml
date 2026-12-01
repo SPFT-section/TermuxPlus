@@ -22,12 +22,15 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # ubuntu-latest already ships the Android SDK and cmdline-tools; installing
+      # android-actions/setup-android on top of them is unnecessary and currently breaks
+      # because it tries to install the removed "tools" package.
       - name: Install SDK and NDK
         run: |
-          yes | sdkmanager --licenses > /dev/null
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          yes | sdkmanager --licenses > /dev/null || true
           sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"
 
       - name: Build Termux:API bridge package
