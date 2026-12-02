@@ -23,6 +23,14 @@ API Playground และ Boot Manager ที่ใช้งานง่ายข
   - สลับภาษาไทย/อังกฤษได้ (ตามระบบเป็นค่าเริ่มต้น)
   - คำสั่งด่วน: อัปเดตแพ็กเกจ, ติดตั้งเครื่องมือพื้นฐาน, ตั้งค่า storage, เปิด SSH
 
+## ดาวน์โหลด
+
+รุ่นล่าสุด: **v1.0.1** (arm64-v8a, debug signing)
+
+- [TermuxPlus-v1.0.1-arm64-v8a.apk](https://github.com/SPFT-section/TermuxPlus/releases/download/v1.0.1/TermuxPlus-v1.0.1-arm64-v8a.apk)
+- SHA-256: `0467fe763b37374000c5f5c630c6dce1cdd7f7c34b291d7265e4b613859cedbe`
+- Signing certificate SHA-256: `b6da01480eefd5fbf2cd3771b8d1021ec791304bdd6c4bf41d3faabad48ee5e1`
+
 ## ติดตั้ง
 
 1. ถอน `Termux`, `Termux:API`, `Termux:Boot` เวอร์ชันเดิมออกก่อน (ถ้ามี)
@@ -70,7 +78,26 @@ tools/          สคริปต์ดาวน์โหลด+patch .deb ข�
 | `app/.../ApiReceiver.java` | receiver ใหม่ `com.termux/.ApiReceiver` ให้ client ที่ patch แล้วยิงมาถึง |
 | `api/.../TermuxAPIConstants.java` | เปลี่ยนชื่อ receiver เป็น `com.termux.ApiReceiver` |
 | `termux-shared/.../TermuxAPIAppSharedPreferences.java` | ใช้ context ของแอปเองแทน `com.termux.api` |
-| `tools/patch-termux-api-deb.sh` | patch component ใน `termux-api-broadcast` + `libtermux-api.so` แบบความยาวเท่าเดิม (เติม NUL) |
+| `tools/patch-termux-api-deb.sh` | patch component ใน `termux-api-broadcast` + `libtermux-api.so` แบบความยาวเท่าเดิม (เติม NUL) และแก้ `termux-api-start/stop` ให้ชี้ `KeepAliveService` ของแอปนี้ |
+
+## ตรวจสอบหลังติดตั้ง
+
+```bash
+# 1) bootstrap + terminal ทำงาน
+echo $PREFIX
+
+# 2) คำสั่ง API ถูกติดตั้งและชี้ receiver มาที่แอปนี้
+termux-battery-status
+
+# 3) boot script ทำงานหลังรีบูต
+ls ~/.termux/boot
+```
+
+ถ้า `termux-battery-status` ค้าง ให้เปิดแอปแล้วกด **ตรวจสอบและซ่อมแซม** ที่หน้า Home
+(แอปจะติดตั้ง `.deb` ที่ patch แล้วให้ใหม่)
+
+`termux-api-start` / `termux-api-stop` ก็ถูกแก้ให้ชี้ `KeepAliveService` ของแอปนี้แล้ว
+แต่ปกติไม่ต้องเรียกเอง เพราะตัวรับคำสั่งถูกเริ่มพร้อมแอป
 
 ## ข้อจำกัดที่ทราบ
 

@@ -20,6 +20,10 @@ URL="https://packages.termux.dev/apt/termux-main/pool/main/t/termux-api/${DEB_NA
 
 OLD="com.termux.api/.TermuxApiReceiver"
 NEW="com.termux/.ApiReceiver"
+# The helper scripts hard-code the upstream package too. These files are plain text, so a normal
+# (unpadded) replacement is used.
+KEEP_OLD="com.termux.api/.KeepAliveService"
+KEEP_NEW="com.termux/com.termux.api.KeepAliveService"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -36,7 +40,23 @@ dpkg-deb -R "$WORK_DIR/$DEB_NAME" "$WORK_DIR/pkg"
 echo "Patching Termux:API client component -> $NEW"
 find "$WORK_DIR/pkg" -path "$WORK_DIR/pkg/DEBIAN" -prune -o -type f -print0 > "$WORK_DIR/files.list"
 PATCHED=0
+PATCHED_KEEP=0
 while IFS= read -r -d '' file; do
+    if grep -q --binary-files=text -- "$KEEP_OLD" "$file"; then
+        python3 - "$file" "$KEEP_OLD" "$KEEP_NEW" <<'PY'
+import sys
+path, old, new = sys.argv[1], sys.argv[2].encode(), sys.argv[3].encode()
+with open(path, "rb") as f:
+    data = f.read()
+count = data.count(old)
+if count != 1:
+    raise SystemExit(f"{path}: expected exactly 1 occurrence of {old!r}, found {count}")
+with open(path, "wb") as f:
+    f.write(data.replace(old, new))
+print(f"  patched {path}")
+PY
+        PATCHED_KEEP=$((PATCHED_KEEP + 1))
+    fi
     if ! grep -q --binary-files=text -- "$OLD" "$file"; then
         continue
     fi
@@ -61,6 +81,9 @@ done < "$WORK_DIR/files.list"
 if [ "$PATCHED" -eq 0 ]; then
     echo "ERROR: no Termux:API client binary contained $OLD" >&2
     exit 1
+fi
+if [ "$PATCHED_KEEP" -eq 0 ]; then
+    echo "WARNING: no termux-api-start/stop script contained $KEEP_OLD" >&2
 fi
 
 echo "Regenerating DEBIAN/md5sums"
