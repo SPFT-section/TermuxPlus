@@ -25,10 +25,10 @@ API Playground และ Boot Manager ที่ใช้งานง่ายข
 
 ## ดาวน์โหลด
 
-รุ่นล่าสุด: **v1.0.1** (arm64-v8a, debug signing)
+รุ่นล่าสุด: **v1.0.2** (arm64-v8a, debug signing)
 
-- [TermuxPlus-v1.0.1-arm64-v8a.apk](https://github.com/SPFT-section/TermuxPlus/releases/download/v1.0.1/TermuxPlus-v1.0.1-arm64-v8a.apk)
-- SHA-256: `0467fe763b37374000c5f5c630c6dce1cdd7f7c34b291d7265e4b613859cedbe`
+- [TermuxPlus-v1.0.2-arm64-v8a.apk](https://github.com/SPFT-section/TermuxPlus/releases/download/v1.0.2/TermuxPlus-v1.0.2-arm64-v8a.apk)
+- SHA-256: `97c3853231d5892bcf5c4112a4a588df53b05fad3431bd11a8588774b93c7592`
 - Signing certificate SHA-256: `b6da01480eefd5fbf2cd3771b8d1021ec791304bdd6c4bf41d3faabad48ee5e1`
 
 ## ติดตั้ง
