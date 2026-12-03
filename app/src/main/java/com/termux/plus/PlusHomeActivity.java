@@ -46,6 +46,9 @@ public class PlusHomeActivity extends PlusBaseActivity {
             "Terminal • API • Boot in a single app"), PlusUi.MUTED));
         root.addView(PlusUi.gap(this, 12));
 
+        // ------------------------------------------------------------------ mascot
+        root.addView(PlusUi.mascotCard(this, "TermuxPlus · " + th("เพื่อนคู่ Terminal ของคุณ", "Your Terminal Buddy"), 144));
+
         // ------------------------------------------------------------------ status card
         LinearLayout statusCard = PlusUi.card(this);
         statusCard.addView(PlusUi.heading(this, th("สถานะการตั้งค่า", "Setup status")));

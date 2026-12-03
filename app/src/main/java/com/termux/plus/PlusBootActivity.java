@@ -71,7 +71,7 @@ public class PlusBootActivity extends PlusBaseActivity {
         listContainer.removeAllViews();
         List<File> scripts = PlusSetup.listBootScripts();
         if (scripts.isEmpty()) {
-            LinearLayout empty = PlusUi.card(this);
+            LinearLayout empty = PlusUi.mascotCard(this, th("ยังไม่มีสคริปต์", "No scripts yet"), 96);
             empty.addView(PlusUi.body(this, th(
                 "ยังไม่มีสคริปต์ ใช้ปุ่มด้านบนเพื่อสร้างตัวอย่าง",
                 "No scripts yet. Use the button above to create a sample."), PlusUi.MUTED));

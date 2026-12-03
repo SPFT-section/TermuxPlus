@@ -345,6 +345,22 @@ public final class PlusUi {
         return row;
     }
 
+    /** Mascot card: the pixel terminal cat with a caption, like the brand board. */
+    public static LinearLayout mascotCard(Context context, String caption, int sizeDp) {
+        LinearLayout card = card(context);
+        ImageView cat = new ImageView(context);
+        cat.setImageResource(R.drawable.ic_mascot);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(context, sizeDp), dp(context, sizeDp));
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        cat.setLayoutParams(lp);
+        card.addView(cat);
+        TextView text = body(context, "— " + caption + " —", MUTED);
+        text.setGravity(Gravity.CENTER);
+        text.setPadding(0, dp(context, 6), 0, 0);
+        card.addView(text);
+        return card;
+    }
+
     /** Segmented pixel progress bar like the brand board. */
     public static View progress(Context context, int done, int total) {
         View bar = new PixelBar(context, done, total);
