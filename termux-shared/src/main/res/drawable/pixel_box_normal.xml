@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pixel box: union of two rects gives stepped (notched) corners. 1 pixel = 2dp. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="2dp" android:bottom="2dp"><shape android:shape="rectangle"><solid android:color="#3A3F8F" /></shape></item>
+    <item android:left="2dp" android:right="2dp"><shape android:shape="rectangle"><solid android:color="#3A3F8F" /></shape></item>
+    <item android:left="2dp" android:right="2dp" android:top="4dp" android:bottom="4dp"><shape android:shape="rectangle"><solid android:color="#0E1324" /></shape></item>
+    <item android:left="4dp" android:right="4dp" android:top="2dp" android:bottom="2dp"><shape android:shape="rectangle"><solid android:color="#0E1324" /></shape></item>
+</layer-list>

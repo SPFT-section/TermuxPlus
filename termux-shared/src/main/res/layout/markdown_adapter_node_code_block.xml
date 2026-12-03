@@ -14,7 +14,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="@color/background_markdown_code_block"
-        android:fontFamily="monospace"
+        android:fontFamily="@font/vt323"
         android:lineSpacingExtra="2dip"
         android:paddingLeft="16dip"
         android:paddingTop="8dip"
@@ -23,6 +23,6 @@
         android:textAppearance="?android:attr/textAppearanceMedium"
         android:textColor="?android:attr/textColorPrimary"
         android:textColorLink="?android:attr/textColorLink"
-        android:textSize="12sp" />
+        android:textSize="16sp" />
 
 </HorizontalScrollView>

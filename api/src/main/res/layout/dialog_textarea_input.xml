@@ -17,6 +17,11 @@
         android:lines="10"
         android:scrollbars="vertical"
         android:importantForAutofill="no"
+        android:background="@drawable/pixel_box_normal"
+        android:padding="8dp"
+        android:fontFamily="@font/vt323"
+        android:textSize="18sp"
+        android:textColor="#E6E9FF"
         tools:ignore="LabelFor" />
 
     <LinearLayout
@@ -29,6 +34,9 @@
         <Button
             android:id="@+id/cancel_button"
             style="?android:attr/buttonBarButtonStyle"
+            android:textColor="#00E5FF"
+            android:fontFamily="@font/vt323"
+            android:textSize="18sp"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@android:string/cancel" />
@@ -36,6 +44,9 @@
         <Button
             android:id="@+id/ok_button"
             style="?android:attr/buttonBarButtonStyle"
+            android:textColor="#00E5FF"
+            android:fontFamily="@font/vt323"
+            android:textSize="18sp"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@android:string/ok" />

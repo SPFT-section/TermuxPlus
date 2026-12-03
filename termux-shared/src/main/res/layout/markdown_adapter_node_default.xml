@@ -13,4 +13,5 @@
     android:textAppearance="?android:attr/textAppearanceMedium"
     android:textColor="?android:attr/textColorPrimary"
     android:textColorLink="?android:attr/textColorLink"
-    android:textSize="12sp" />
+    android:fontFamily="@font/vt323"
+    android:textSize="17sp" />

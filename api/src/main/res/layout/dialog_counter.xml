@@ -11,7 +11,9 @@
         android:layout_gravity="center"
         android:padding="16dp"
         android:text="▲"
-        android:textSize="28sp" />
+        android:textSize="28sp"
+        android:textColor="#00E5FF"
+        android:background="@drawable/pixel_box_button" />
 
     <TextView
         android:id="@+id/counterTextView"
@@ -20,7 +22,9 @@
         android:layout_margin="8dp"
         android:text="0"
         android:textAlignment="center"
-        android:textSize="24sp"
+        android:textSize="28sp"
+        android:textColor="#E6E9FF"
+        android:fontFamily="@font/vt323"
         android:textStyle="bold" />
 
     <Button
@@ -30,5 +34,7 @@
         android:layout_gravity="center"
         android:padding="16dp"
         android:text="▼"
-        android:textSize="28sp" />
+        android:textSize="28sp"
+        android:textColor="#00E5FF"
+        android:background="@drawable/pixel_box_button" />
 </LinearLayout>

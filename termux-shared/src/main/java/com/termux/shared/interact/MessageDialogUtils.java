@@ -51,7 +51,7 @@ public class MessageDialogUtils {
                                    final DialogInterface.OnClickListener onNegativeButton,
                                    final DialogInterface.OnDismissListener onDismiss) {
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(context, androidx.appcompat.R.style.Theme_AppCompat_Light_Dialog);
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, R.style.Theme_Pixel_Dialog);
 
         LayoutInflater inflater = (LayoutInflater) context.getSystemService( Context.LAYOUT_INFLATER_SERVICE );
         View view = inflater.inflate(R.layout.dialog_show_message, null);
@@ -83,10 +83,10 @@ public class MessageDialogUtils {
             Logger.logError("dialog");
             Button button = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
             if (button != null)
-                button.setTextColor(Color.BLACK);
+                button.setTextColor(0xFF00E5FF);
             button = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
             if (button != null)
-                button.setTextColor(Color.BLACK);
+                button.setTextColor(0xFF00E5FF);
         });
 
         dialog.show();

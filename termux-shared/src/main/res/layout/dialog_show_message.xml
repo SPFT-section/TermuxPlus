@@ -7,7 +7,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/red_400"
+        android:background="@color/px_surface"
         android:paddingStart="24dp"
         android:paddingTop="16dp"
         android:paddingEnd="24dp"
@@ -16,8 +16,7 @@
             android:id="@+id/dialog_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.AppCompat.Title"
-            android:textColor="@android:color/white"/>
+            android:textAppearance="@style/TextAppearance.Widget.BaseToolbar.Title"/>
     </LinearLayout>
 
     <ScrollView
@@ -36,9 +35,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:autoLink="web|email"
-                android:textSize="14sp"
-                android:textColor="@android:color/tab_indicator_text"
-                android:textColorLink="@android:color/black"/>
+                android:textSize="18sp"
+                android:fontFamily="@font/vt323"
+                android:textColor="@color/px_text"
+                android:textColorLink="@color/px_cyan"/>
         </LinearLayout>
     </ScrollView>
 

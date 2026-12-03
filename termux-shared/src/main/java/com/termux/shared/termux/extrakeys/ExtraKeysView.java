@@ -412,6 +412,7 @@ public final class ExtraKeysView extends GridLayout {
                 button.setText(buttonInfo.getDisplay());
                 button.setTextColor(mButtonTextColor);
                 button.setAllCaps(mButtonTextAllCaps);
+                pixelize(button);
                 button.setPadding(0, 0, 0, 0);
 
                 button.setOnClickListener(view -> {
@@ -487,6 +488,16 @@ public final class ExtraKeysView extends GridLayout {
     }
 
 
+
+    /** Pixel Dark look: VT323 typeface and square corners. */
+    private void pixelize(MaterialButton button) {
+        try {
+            android.graphics.Typeface t = androidx.core.content.res.ResourcesCompat.getFont(getContext(), R.font.vt323);
+            if (t != null) button.setTypeface(t);
+        } catch (Exception ignored) { }
+        button.setCornerRadius(0);
+        button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+    }
 
     public void onExtraKeyButtonClick(View view, ExtraKeyButton buttonInfo, MaterialButton button) {
         if (mExtraKeysViewClient != null)
@@ -599,6 +610,7 @@ public final class ExtraKeysView extends GridLayout {
         }
         button.setText(extraButton.getDisplay());
         button.setAllCaps(mButtonTextAllCaps);
+                pixelize(button);
         button.setPadding(0, 0, 0, 0);
         button.setMinHeight(0);
         button.setMinWidth(0);

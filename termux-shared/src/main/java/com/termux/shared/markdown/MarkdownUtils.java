@@ -158,7 +158,7 @@ public class MarkdownUtils {
                 @Override
                 public void configureSpansFactory(@NonNull MarkwonSpansFactory.Builder builder) {
                     // Do not change color for night themes
-                    if (!ThemeUtils.isNightModeEnabled(context)) {
+                    {
                         builder
                             // set color for inline code
                             .setFactory(Code.class, (configuration, props) -> new Object[]{
