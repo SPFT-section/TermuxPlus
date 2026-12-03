@@ -6,4 +6,6 @@
     android:ellipsize="marquee"
     android:gravity="start|center_vertical"
     android:padding="6dip"
+    android:textColor="@color/plus_text"
+    android:fontFamily="monospace"
     android:textSize="14sp" />

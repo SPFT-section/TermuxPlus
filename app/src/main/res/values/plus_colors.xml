@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="plus_icon_background">#0D47A1</color>
+    <color name="plus_icon_background">#0B0F1A</color>
+
+    <!-- TermuxPlus Pixel Dark palette -->
+    <color name="plus_bg">#0B0F1A</color>
+    <color name="plus_surface">#10162A</color>
+    <color name="plus_border">#3A3F8F</color>
+    <color name="plus_cyan">#00E5FF</color>
+    <color name="plus_purple">#8A2BE2</color>
+    <color name="plus_gray">#6B7280</color>
+    <color name="plus_text">#E6E9FF</color>
+    <color name="plus_key_bg">#151B33</color>
+    <color name="plus_key_active_bg">#2A1B5C</color>
 </resources>
