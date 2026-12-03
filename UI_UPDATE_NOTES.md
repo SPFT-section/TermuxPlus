@@ -58,3 +58,8 @@ Build verification:
 - Message dialog, TextIO defaults, markdown code blocks and the API module dialogs/layouts use the pixel palette.
 - VT323 and `pixel_box_*` drawables are also bundled in `termux-shared` (same names as in `app`, app copies override).
 - Not changed: shell/terminal, API, permission, boot, bootstrap logic. Not build-verified (no Android SDK here); XML parses OK.
+
+## v1.7 – Watermark + new icon
+
+- Terminal background shows a dim pixel-art "termuxplus" watermark (`PixelWatermark`, drawn behind the text).
+- New launcher icon: gradient `>_` terminal window with a purple "+" badge (`tools/gen-pixel-icons.py`); in-app logo regenerated to match.

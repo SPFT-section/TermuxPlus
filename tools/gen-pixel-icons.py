@@ -66,20 +66,28 @@ W,H=24,20
 C=(0,229,255); P=(138,43,226); WHITE=(230,233,255)
 def lerp(t): return tuple(int(C[i]+(P[i]-C[i])*t) for i in range(3))
 frame={}
-for y in range(H):
-    for x in range(W):
-        edge = x<2 or x>=W-2 or y<2 or y>=H-2
-        corner = (x in (0,W-1) and y in (0,H-1))
-        if edge and not corner:
+FW,FH,FY=22,18,2          # window frame (x 0..21, y 2..19); top-right corner holds the "+" badge
+for y in range(FY,FY+FH):
+    for x in range(FW):
+        edge = x<2 or x>=FW-2 or y<FY+2 or y>=FY+FH-2
+        corner = (x in (0,FW-1) and y in (FY,FY+FH-1))
+        if edge and not corner and not (x>=15 and y<=8):
             frame[(x,y)]=lerp((x/(W-1)+y/(H-1))/2)
 white=set()
 for i,off in enumerate([0,1,2,3,4,3,2,1,0]):
-    for dx in range(3): white.add((6+off+dx,5+i))
-for x in range(12,19):
-    for y in (13,14): white.add((x,y))
+    for dx in range(3): white.add((4+off+dx,7+i))
+for x in range(11,18):
+    for y in (14,15): white.add((x,y))
+# "+" badge (purple square, white plus) in the top-right corner
+badge={}
+for y in range(0,7):
+    for x in range(17,24): badge[(x,y)]=P
+for x in range(18,23): white.add((x,3))
+for y in range(1,6): white.add((20,y))
 # make the underscore sit clear of the chevron
 art={}
 art.update(frame)
+art.update(badge)
 for p in white: art[p]=WHITE
 hexc=lambda c:'#FF%02X%02X%02X'%c
 
