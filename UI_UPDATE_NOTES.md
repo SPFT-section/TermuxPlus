@@ -30,3 +30,11 @@ Build verification:
 - Terminal default color scheme: Pixel Dark ANSI palette, cyan cursor (user `colors.properties` still overrides).
 - Launcher icon: gradient `>_` terminal frame on dark background (adaptive + legacy PNGs).
 - Not changed: app name (TermuxPlus), bootstrap, shell, API and permission logic.
+
+## v1.3 – Real pixel look
+
+- Bundled the VT323 pixel font (SIL OFL, see `licenses/OFL_VT323.txt`) in `res/font/vt323.ttf`.
+- Companion screens use VT323 (Thai text falls back to the system font); text sizes raised because the font renders small.
+- Cards, buttons and badges are drawn as pixel boxes: 2dp pixels, stepped corners, no anti-aliasing.
+- Terminal uses VT323 by default and starts ~35% larger; `~/.termux/font.ttf` and a saved font size still override it.
+- Session drawer list uses the pixel font.

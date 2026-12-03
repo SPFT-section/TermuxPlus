@@ -1,9 +1,13 @@
 package com.termux.plus;
 
 import android.content.Context;
-import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.Drawable;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -14,6 +18,10 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
+import androidx.core.content.res.ResourcesCompat;
+
+import com.termux.R;
 
 /**
  * Presentation-only styling shared by TermuxPlus companion screens.
@@ -34,8 +42,24 @@ public final class PlusUi {
     public static final int AMBER = 0xFFFFC56B;
     public static final int RED = 0xFFFF718A;
     private static final int BORDER = 0xFF3F4599;
-    private static final Typeface PIXEL = Typeface.create("monospace", Typeface.NORMAL);
-    private static final Typeface PIXEL_BOLD = Typeface.create("monospace", Typeface.BOLD);
+    private static Typeface sPixel;
+    private static Typeface sPixelBold;
+
+    /** VT323 pixel font; Thai and other missing glyphs fall back to the system font. */
+    private static Typeface pixel(Context context) {
+        if (sPixel == null) {
+            Typeface t = null;
+            try { t = ResourcesCompat.getFont(context.getApplicationContext(), R.font.vt323); }
+            catch (Exception ignored) { }
+            sPixel = t != null ? t : Typeface.create("monospace", Typeface.NORMAL);
+        }
+        return sPixel;
+    }
+
+    private static Typeface pixelBold(Context context) {
+        if (sPixelBold == null) sPixelBold = Typeface.create(pixel(context), Typeface.BOLD);
+        return sPixelBold;
+    }
 
     private PlusUi() { }
 
@@ -43,12 +67,66 @@ public final class PlusUi {
         return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 
-    private static GradientDrawable shape(int fill, int stroke, int radius, Context context) {
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(fill);
-        drawable.setCornerRadius(dp(context, Math.min(radius, 3)));
-        if (stroke != 0) drawable.setStroke(dp(context, 2), stroke);
-        return drawable;
+    /** Pixel-art box: 2dp "pixels", stepped corners, no anti-aliasing. */
+    private static Drawable shape(int fill, int stroke, int radius, Context context) {
+        return new PixelBox(fill, stroke, dp(context, 2));
+    }
+
+    private static final class PixelBox extends Drawable {
+        private final Paint fillPaint = new Paint();
+        private final Paint borderPaint = new Paint();
+        private final int unit;
+        private final boolean hasBorder;
+        private final Path outer = new Path();
+        private final Path inner = new Path();
+
+        PixelBox(int fill, int stroke, int unit) {
+            this.unit = Math.max(1, unit);
+            this.hasBorder = stroke != 0;
+            fillPaint.setAntiAlias(false);
+            fillPaint.setColor(fill);
+            borderPaint.setAntiAlias(false);
+            borderPaint.setColor(stroke);
+        }
+
+        private static void notched(Path p, float l, float t, float r, float b, float n) {
+            p.reset();
+            p.moveTo(l + n, t);
+            p.lineTo(r - n, t);
+            p.lineTo(r - n, t + n);
+            p.lineTo(r, t + n);
+            p.lineTo(r, b - n);
+            p.lineTo(r - n, b - n);
+            p.lineTo(r - n, b);
+            p.lineTo(l + n, b);
+            p.lineTo(l + n, b - n);
+            p.lineTo(l, b - n);
+            p.lineTo(l, t + n);
+            p.lineTo(l + n, t + n);
+            p.close();
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            android.graphics.Rect r = getBounds();
+            if (r.width() <= 2 * unit || r.height() <= 2 * unit) {
+                canvas.drawRect(r, fillPaint);
+                return;
+            }
+            if (hasBorder) {
+                notched(outer, r.left, r.top, r.right, r.bottom, unit);
+                canvas.drawPath(outer, borderPaint);
+                notched(inner, r.left + unit, r.top + unit, r.right - unit, r.bottom - unit, unit);
+                canvas.drawPath(inner, fillPaint);
+            } else {
+                notched(outer, r.left, r.top, r.right, r.bottom, unit);
+                canvas.drawPath(outer, fillPaint);
+            }
+        }
+
+        @Override public void setAlpha(int alpha) { fillPaint.setAlpha(alpha); borderPaint.setAlpha(alpha); invalidateSelf(); }
+        @Override public void setColorFilter(ColorFilter cf) { fillPaint.setColorFilter(cf); borderPaint.setColorFilter(cf); invalidateSelf(); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
     public static ScrollView screen(Context context) {
@@ -90,19 +168,19 @@ public final class PlusUi {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(0, 0, 0, dp(context, 8));
 
-        SpannableStringBuilder dots = new SpannableStringBuilder("● ● ●");
+        SpannableStringBuilder dots = new SpannableStringBuilder("■ ■ ■");
         dots.setSpan(new ForegroundColorSpan(ACCENT), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         dots.setSpan(new ForegroundColorSpan(PINK), 2, 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         dots.setSpan(new ForegroundColorSpan(GRAY), 4, 5, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         TextView dotsView = new TextView(context);
         dotsView.setText(dots);
-        dotsView.setTextSize(11);
+        dotsView.setTextSize(15);
         bar.addView(dotsView);
 
         TextView name = new TextView(context);
         name.setText("termuxplus");
-        name.setTextSize(11);
-        name.setTypeface(PIXEL);
+        name.setTextSize(15);
+        name.setTypeface(pixel(context));
         name.setTextColor(MUTED);
         name.setPadding(dp(context, 12), 0, 0, 0);
         name.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -110,8 +188,8 @@ public final class PlusUi {
 
         TextView controls = new TextView(context);
         controls.setText("_  □  ✕");
-        controls.setTextSize(11);
-        controls.setTypeface(PIXEL);
+        controls.setTextSize(15);
+        controls.setTypeface(pixel(context));
         controls.setTextColor(GRAY);
         bar.addView(controls);
 
@@ -137,8 +215,8 @@ public final class PlusUi {
         sb.setSpan(new ForegroundColorSpan(ACCENT), text.length() + 1, sb.length(),
             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         view.setText(sb);
-        view.setTextSize(27);
-        view.setTypeface(PIXEL_BOLD);
+        view.setTextSize(36);
+        view.setTypeface(pixelBold(context));
         view.setLetterSpacing(0.015f);
         view.setTextColor(TEXT);
         view.setPadding(0, 0, 0, dp(context, 5));
@@ -150,8 +228,8 @@ public final class PlusUi {
         SpannableStringBuilder sb = new SpannableStringBuilder("■  " + text);
         sb.setSpan(new ForegroundColorSpan(PURPLE), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         view.setText(sb);
-        view.setTextSize(15);
-        view.setTypeface(PIXEL_BOLD);
+        view.setTextSize(21);
+        view.setTypeface(pixelBold(context));
         view.setTextColor(TEXT);
         view.setPadding(0, 0, 0, dp(context, 9));
         return view;
@@ -160,8 +238,8 @@ public final class PlusUi {
     public static TextView body(Context context, String text, int color) {
         TextView view = new TextView(context);
         view.setText(text);
-        view.setTextSize(13);
-        view.setTypeface(PIXEL);
+        view.setTextSize(18);
+        view.setTypeface(pixel(context));
         view.setTextColor(color);
         view.setLineSpacing(dp(context, 4), 1f);
         return view;
@@ -170,8 +248,8 @@ public final class PlusUi {
     public static TextView status(Context context, String label, String value, int color) {
         TextView view = new TextView(context);
         view.setText("› " + label + ": " + value);
-        view.setTextSize(12);
-        view.setTypeface(PIXEL);
+        view.setTextSize(17);
+        view.setTypeface(pixel(context));
         view.setTextColor(color);
         view.setPadding(0, dp(context, 4), 0, dp(context, 4));
         return view;
@@ -181,8 +259,8 @@ public final class PlusUi {
         Button button = new Button(context);
         button.setText(text);
         button.setAllCaps(false);
-        button.setTextSize(13);
-        button.setTypeface(PIXEL_BOLD);
+        button.setTextSize(18);
+        button.setTypeface(pixelBold(context));
         button.setTextColor(BG);
         int padH = dp(context, 14);
         int padV = dp(context, 9);
@@ -228,8 +306,8 @@ public final class PlusUi {
     public static TextView badge(Context context, String text, int color) {
         TextView view = new TextView(context);
         view.setText("◆ " + text);
-        view.setTextSize(11);
-        view.setTypeface(PIXEL_BOLD);
+        view.setTextSize(15);
+        view.setTypeface(pixelBold(context));
         view.setTextColor(color);
         view.setGravity(Gravity.CENTER_VERTICAL);
         view.setBackground(shape(withAlpha(color, 24), withAlpha(color, 100), 3, context));

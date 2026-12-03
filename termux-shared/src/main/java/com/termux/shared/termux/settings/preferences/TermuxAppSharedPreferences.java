@@ -146,7 +146,8 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     public void setFontVariables(Context context) {
         int[] sizes = getDefaultFontSizes(context);
 
-        DEFAULT_FONTSIZE = sizes[0];
+        // Pixel font (VT323) renders smaller than DejaVu Sans Mono, so start larger.
+        DEFAULT_FONTSIZE = Math.min(sizes[2], Math.round(sizes[0] * 1.35f));
         MIN_FONTSIZE = sizes[1];
         MAX_FONTSIZE = sizes[2];
     }

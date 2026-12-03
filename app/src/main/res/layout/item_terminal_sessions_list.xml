@@ -1,4 +1,5 @@
 <com.google.android.material.textview.MaterialTextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/session_title"
     android:layout_width="fill_parent"
     android:layout_height="?android:attr/listPreferredItemHeight"
@@ -7,5 +8,5 @@
     android:gravity="start|center_vertical"
     android:padding="6dip"
     android:textColor="@color/plus_text"
-    android:fontFamily="monospace"
-    android:textSize="14sp" />
+    app:fontFamily="@font/vt323"
+    android:textSize="18sp" />

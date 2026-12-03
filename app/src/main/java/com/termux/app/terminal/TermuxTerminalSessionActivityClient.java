@@ -510,11 +510,20 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             }
             updateBackgroundColor();
 
-            final Typeface newTypeface = (fontFile.exists() && fontFile.length() > 0) ? Typeface.createFromFile(fontFile) : Typeface.MONOSPACE;
+            final Typeface newTypeface = (fontFile.exists() && fontFile.length() > 0) ? Typeface.createFromFile(fontFile) : pixelTypeface();
             mActivity.getTerminalView().setTypeface(newTypeface);
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Error in checkForFontAndColors()", e);
         }
+    }
+
+    /** TermuxPlus Pixel Dark default terminal font (VT323). Falls back to monospace. */
+    private Typeface pixelTypeface() {
+        try {
+            Typeface t = androidx.core.content.res.ResourcesCompat.getFont(mActivity, R.font.vt323);
+            if (t != null) return t;
+        } catch (Exception ignored) { }
+        return Typeface.MONOSPACE;
     }
 
     public void updateBackgroundColor() {
