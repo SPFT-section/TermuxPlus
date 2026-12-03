@@ -26,6 +26,7 @@ public class PlusHomeActivity extends PlusBaseActivity {
     private TextView bootStatus;
     private TextView permissionStatus;
     private TextView batteryStatus;
+    private LinearLayout progressHolder;
 
     private String th(String th, String en) {
         return PlusLocale.isThai(this) ? th : en;
@@ -39,8 +40,7 @@ public class PlusHomeActivity extends PlusBaseActivity {
         LinearLayout root = PlusUi.column(this);
         scroll.addView(root);
 
-        TextView title = PlusUi.title(this, "TermuxPlus");
-        root.addView(title);
+        root.addView(PlusUi.logoTitle(this, "TermuxPlus"));
         root.addView(PlusUi.body(this, th(
             "Terminal • API • Boot รวมอยู่ในแอปเดียว",
             "Terminal • API • Boot in a single app"), PlusUi.MUTED));
@@ -59,22 +59,25 @@ public class PlusHomeActivity extends PlusBaseActivity {
         statusCard.addView(bootStatus);
         statusCard.addView(permissionStatus);
         statusCard.addView(batteryStatus);
+        progressHolder = new LinearLayout(this);
+        progressHolder.setOrientation(LinearLayout.VERTICAL);
+        statusCard.addView(progressHolder);
         statusCard.addView(PlusUi.gap(this, 8));
-        Button refresh = PlusUi.secondaryButton(this, th("ตรวจสอบและซ่อมแซม", "Check & repair"), v -> refreshStatus(true));
+        Button refresh = PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_check, th("ตรวจสอบและซ่อมแซม", "Check & repair"), v -> refreshStatus(true));
         statusCard.addView(refresh);
         root.addView(statusCard);
 
         // ------------------------------------------------------------------ main actions
         LinearLayout actions = PlusUi.card(this);
         actions.addView(PlusUi.heading(this, th("เมนูหลัก", "Main menu")));
-        Button terminal = PlusUi.button(this, th("เปิด Terminal", "Open Terminal"), v -> openTerminal());
+        Button terminal = PlusUi.button(this, com.termux.R.drawable.ic_px_terminal, th("เปิด Terminal", "Open Terminal"), v -> openTerminal());
         actions.addView(terminal);
         actions.addView(PlusUi.twoButtons(this,
-            PlusUi.secondaryButton(this, th("API ทั้งหมด", "API playground"), v -> startActivity(new Intent(this, PlusApiActivity.class))),
-            PlusUi.secondaryButton(this, th("สคริปต์ Boot", "Boot scripts"), v -> startActivity(new Intent(this, PlusBootActivity.class)))));
+            PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_bolt, th("API ทั้งหมด", "API playground"), v -> startActivity(new Intent(this, PlusApiActivity.class))),
+            PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_play, th("สคริปต์ Boot", "Boot scripts"), v -> startActivity(new Intent(this, PlusBootActivity.class)))));
         actions.addView(PlusUi.twoButtons(this,
-            PlusUi.secondaryButton(this, th("จัดการสิทธิ์", "Permissions"), v -> startActivity(new Intent(this, PlusPermissionsActivity.class))),
-            PlusUi.secondaryButton(this, th("ตั้งค่า", "Settings"), v -> startActivity(new Intent(this, PlusSettingsActivity.class)))));
+            PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_lock, th("จัดการสิทธิ์", "Permissions"), v -> startActivity(new Intent(this, PlusPermissionsActivity.class))),
+            PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_gear, th("ตั้งค่า", "Settings"), v -> startActivity(new Intent(this, PlusSettingsActivity.class)))));
         root.addView(actions);
 
         // ------------------------------------------------------------------ quick actions
@@ -103,7 +106,7 @@ public class PlusHomeActivity extends PlusBaseActivity {
             "TermuxPlus bundles Termux, Termux:API and Termux:Boot into one APK with a friendlier UI. "
                 + "It replaces the official Termux package (com.termux)."), PlusUi.MUTED));
         about.addView(PlusUi.gap(this, 6));
-        Button project = PlusUi.secondaryButton(this, th("เปิดหน้าโปรเจกต์", "Open project page"),
+        Button project = PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_folder, th("เปิดหน้าโปรเจกต์", "Open project page"),
             v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/SPFT-section/TermuxPlus"))));
         about.addView(project);
         root.addView(about);
@@ -121,7 +124,7 @@ public class PlusHomeActivity extends PlusBaseActivity {
     }
 
     private void addQuickAction(LinearLayout parent, String label, String command, String toast) {
-        Button button = PlusUi.secondaryButton(this, label, v -> runInTerminal(command, toast));
+        Button button = PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_sparkle, label, v -> runInTerminal(command, toast));
         parent.addView(button);
     }
 
@@ -200,6 +203,11 @@ public class PlusHomeActivity extends PlusBaseActivity {
         batteryStatus.setText(th("ประหยัดแบตเตอรี่: ", "Battery optimization: ")
             + (ignoring ? th("ปิดให้แล้ว (แนะนำ)", "disabled (recommended)") : th("ยังเปิดอยู่ — อาจทำให้เซสชันถูกฆ่า", "still enabled — sessions may be killed")));
         batteryStatus.setTextColor(ignoring ? PlusUi.GREEN : PlusUi.AMBER);
+
+        int okCount = (bootstrap ? 1 : 0) + (patched ? 1 : 0) + (bootCount > 0 ? 1 : 0)
+            + (granted >= 4 ? 1 : 0) + (ignoring ? 1 : 0);
+        progressHolder.removeAllViews();
+        progressHolder.addView(PlusUi.progress(this, okCount, 5));
 
         if (bootstrap) {
             PlusSetup.ensureApiPackage(this, (ok, message) -> {

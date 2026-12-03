@@ -15,6 +15,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -294,6 +295,95 @@ public final class PlusUi {
         row.addView(left);
         row.addView(right);
         return row;
+    }
+
+    // ------------------------------------------------------------------ pixel icons
+
+    /** Pixel-art icon from res/drawable, tinted. Icons are 12x12 "pixels" at 2dp each (24dp). */
+    public static Drawable icon(Context context, int resId, int tint) {
+        Drawable d = ResourcesCompat.getDrawable(context.getResources(), resId, context.getTheme());
+        if (d == null) return null;
+        d = d.mutate();
+        d.setTint(tint);
+        int size = dp(context, 24);
+        d.setBounds(0, 0, size, size);
+        return d;
+    }
+
+    /** Puts a pixel icon to the left of a button's label. */
+    public static Button withIcon(Button button, int resId) {
+        Context context = button.getContext();
+        int tint = button.getCurrentTextColor();
+        button.setCompoundDrawables(icon(context, resId, tint), null, null, null);
+        button.setCompoundDrawablePadding(dp(context, 10));
+        return button;
+    }
+
+    public static Button button(Context context, int iconRes, String text, View.OnClickListener listener) {
+        return withIcon(button(context, text, listener), iconRes);
+    }
+
+    public static Button secondaryButton(Context context, int iconRes, String text, View.OnClickListener listener) {
+        Button b = secondaryButton(context, text, listener);
+        b.setCompoundDrawables(icon(context, iconRes, ACCENT), null, null, null);
+        b.setCompoundDrawablePadding(dp(context, 10));
+        return b;
+    }
+
+    /** Header row: pixel logo + title with cursor. */
+    public static LinearLayout logoTitle(Context context, String text) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView logo = new ImageView(context);
+        logo.setImageResource(R.drawable.ic_pixel_logo);
+        logo.setLayoutParams(new LinearLayout.LayoutParams(dp(context, 72), dp(context, 60)));
+        row.addView(logo);
+        TextView t = title(context, text);
+        t.setPadding(dp(context, 14), 0, 0, 0);
+        row.addView(t);
+        return row;
+    }
+
+    /** Segmented pixel progress bar like the brand board. */
+    public static View progress(Context context, int done, int total) {
+        View bar = new PixelBar(context, done, total);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 14));
+        lp.topMargin = dp(context, 4);
+        bar.setLayoutParams(lp);
+        return bar;
+    }
+
+    private static final class PixelBar extends View {
+        private final Paint paint = new Paint();
+        private final int done, total, unit;
+
+        PixelBar(Context context, int done, int total) {
+            super(context);
+            this.done = done;
+            this.total = Math.max(1, total);
+            this.unit = dp(context, 2);
+            paint.setAntiAlias(false);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            int w = getWidth(), h = getHeight();
+            paint.setColor(BORDER);
+            canvas.drawRect(0, 0, w, h, paint);
+            paint.setColor(0xFF0E1324);
+            canvas.drawRect(unit, unit, w - unit, h - unit, paint);
+            int segments = 20;
+            int innerW = w - 4 * unit;
+            int segW = Math.max(unit, (innerW - (segments - 1) * unit) / segments);
+            int filled = Math.round(segments * (done / (float) total));
+            for (int i = 0; i < segments; i++) {
+                int x = 2 * unit + i * (segW + unit);
+                paint.setColor(i < filled ? (done >= total ? GREEN : ACCENT) : 0xFF1A2140);
+                canvas.drawRect(x, 2 * unit, x + segW, h - 2 * unit, paint);
+            }
+        }
     }
 
     public static View gap(Context context, int heightDp) {

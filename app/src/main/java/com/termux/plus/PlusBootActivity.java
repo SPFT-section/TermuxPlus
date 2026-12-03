@@ -45,12 +45,12 @@ public class PlusBootActivity extends PlusBaseActivity {
 
         LinearLayout actions = PlusUi.card(this);
         actions.addView(PlusUi.heading(this, th("จัดการ", "Manage")));
-        actions.addView(PlusUi.button(this, th("สร้างสคริปต์ตัวอย่าง", "Create sample script"), v -> {
+        actions.addView(PlusUi.button(this, com.termux.R.drawable.ic_px_plus, th("สร้างสคริปต์ตัวอย่าง", "Create sample script"), v -> {
             PlusSetup.createSampleBootScript();
             Toast.makeText(this, th("สร้าง 00-termuxplus-hello.sh แล้ว", "Created 00-termuxplus-hello.sh"), Toast.LENGTH_SHORT).show();
             rebuildList();
         }));
-        actions.addView(PlusUi.secondaryButton(this, th("เปิดโฟลเดอร์ใน Terminal", "Open folder in Terminal"),
+        actions.addView(PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_folder, th("เปิดโฟลเดอร์ใน Terminal", "Open folder in Terminal"),
             v -> openFolderInTerminal()));
         root.addView(actions);
 
@@ -100,7 +100,7 @@ public class PlusBootActivity extends PlusBaseActivity {
 
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
-        buttons.addView(PlusUi.secondaryButton(this, th("ทดสอบรัน", "Test run"), v -> testRun(script)),
+        buttons.addView(PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_play, th("ทดสอบรัน", "Test run"), v -> testRun(script)),
             new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         buttons.addView(PlusUi.secondaryButton(this, th("ลบ", "Delete"), v -> confirmDelete(script)),
             new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));

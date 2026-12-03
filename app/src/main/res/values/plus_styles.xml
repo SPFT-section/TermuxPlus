@@ -9,5 +9,15 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:fontFamily">monospace</item>
         <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:alertDialogTheme">@style/Theme.TermuxPlus.Dialog</item>
+    </style>
+
+    <!-- Pixel-box dialogs -->
+    <style name="Theme.TermuxPlus.Dialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/pixel_box_normal</item>
+        <item name="android:colorAccent">#00E5FF</item>
+        <item name="android:textColorPrimary">#E6E9FF</item>
+        <item name="android:textColorSecondary">#8B93B3</item>
+        <item name="android:fontFamily">monospace</item>
     </style>
 </resources>

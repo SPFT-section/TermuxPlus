@@ -38,3 +38,10 @@ Build verification:
 - Cards, buttons and badges are drawn as pixel boxes: 2dp pixels, stepped corners, no anti-aliasing.
 - Terminal uses VT323 by default and starts ~35% larger; `~/.termux/font.ttf` and a saved font size still override it.
 - Session drawer list uses the pixel font.
+
+## v1.4 – Pixel icons and GUI
+
+- `tools/gen-pixel-icons.py` generates all pixel-art icons: terminal, gear, bolt, folder, sparkle, grid, plus, cursor, keyboard, lock, play, check (`ic_px_*`), the logo, and the launcher icon (adaptive, monochrome and legacy PNGs).
+- Drawer settings / new-session icons and the service notification icon are pixel art.
+- Buttons on the companion screens carry pixel icons; Home has the pixel logo header and a segmented pixel progress bar for setup status.
+- Drawer buttons and dialogs use stepped-corner pixel boxes.

@@ -135,7 +135,7 @@ public class PlusPermissionsActivity extends PlusBaseActivity {
 
         if (!granted) {
             card.addView(PlusUi.gap(this, 6));
-            card.addView(PlusUi.secondaryButton(this, th("ขอสิทธิ์", "Grant"),
+            card.addView(PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_check, th("ขอสิทธิ์", "Grant"),
                 v -> requestPermissions(new String[]{item.permission}, REQ_PERMISSION)));
         }
         content.addView(card);
@@ -151,7 +151,7 @@ public class PlusPermissionsActivity extends PlusBaseActivity {
             granted ? PlusUi.GREEN : PlusUi.AMBER));
         if (!granted) {
             card.addView(PlusUi.gap(this, 6));
-            card.addView(PlusUi.secondaryButton(this, th("เปิดในตั้งค่า", "Open settings"), v -> openSpecial(key)));
+            card.addView(PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_gear, th("เปิดในตั้งค่า", "Open settings"), v -> openSpecial(key)));
         }
         content.addView(card);
     }
