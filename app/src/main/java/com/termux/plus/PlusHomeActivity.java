@@ -10,26 +10,19 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
-import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.TextView;
-import android.widget.Toast;
-
-import com.termux.shared.termux.TermuxConstants;
 
 public class PlusHomeActivity extends PlusBaseActivity {
 
-    private TextView bootstrapStatus;
-    private TextView apiStatus;
-    private TextView bootStatus;
-    private TextView permissionStatus;
-    private TextView batteryStatus;
+    private PlusUi.StatusRow bootstrapRow;
+    private PlusUi.StatusRow apiRow;
+    private PlusUi.StatusRow bootRow;
+    private PlusUi.StatusRow permissionRow;
+    private PlusUi.StatusRow batteryRow;
 
-    private String th(String th, String en) {
-        return PlusLocale.isThai(this) ? th : en;
-    }
+    /** Packages still missing for termux-api, filled by the last status check. */
+    private volatile String missingDependencies = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -39,79 +32,92 @@ public class PlusHomeActivity extends PlusBaseActivity {
         LinearLayout root = PlusUi.column(this);
         scroll.addView(root);
 
-        TextView title = PlusUi.title(this, "TermuxPlus");
-        root.addView(title);
-        root.addView(PlusUi.body(this, th(
-            "Terminal • API • Boot รวมอยู่ในแอปเดียว",
-            "Terminal • API • Boot in a single app"), PlusUi.MUTED));
-        root.addView(PlusUi.gap(this, 12));
+        root.addView(PlusUi.title(this, "TermuxPlus"));
+        root.addView(PlusUi.subtitle(this, th(
+            "Terminal, API และ Boot ในแอปเดียว",
+            "Terminal, API and Boot in one app")));
 
-        // ------------------------------------------------------------------ status card
-        LinearLayout statusCard = PlusUi.card(this);
-        statusCard.addView(PlusUi.heading(this, th("สถานะการตั้งค่า", "Setup status")));
-        bootstrapStatus = PlusUi.body(this, "", PlusUi.MUTED);
-        apiStatus = PlusUi.body(this, "", PlusUi.MUTED);
-        bootStatus = PlusUi.body(this, "", PlusUi.MUTED);
-        permissionStatus = PlusUi.body(this, "", PlusUi.MUTED);
-        batteryStatus = PlusUi.body(this, "", PlusUi.MUTED);
-        statusCard.addView(bootstrapStatus);
-        statusCard.addView(apiStatus);
-        statusCard.addView(bootStatus);
-        statusCard.addView(permissionStatus);
-        statusCard.addView(batteryStatus);
-        statusCard.addView(PlusUi.gap(this, 8));
-        Button refresh = PlusUi.secondaryButton(this, th("ตรวจสอบและซ่อมแซม", "Check & repair"), v -> refreshStatus(true));
-        statusCard.addView(refresh);
-        root.addView(statusCard);
+        root.addView(PlusUi.button(this, th("เปิด Terminal", "Open Terminal"), v -> openTerminal()));
+        root.addView(PlusUi.gap(this, 10));
 
-        // ------------------------------------------------------------------ main actions
-        LinearLayout actions = PlusUi.card(this);
-        actions.addView(PlusUi.heading(this, th("เมนูหลัก", "Main menu")));
-        Button terminal = PlusUi.button(this, th("เปิด Terminal", "Open Terminal"), v -> openTerminal());
-        actions.addView(terminal);
-        actions.addView(PlusUi.twoButtons(this,
-            PlusUi.secondaryButton(this, th("API ทั้งหมด", "API playground"), v -> startActivity(new Intent(this, PlusApiActivity.class))),
-            PlusUi.secondaryButton(this, th("สคริปต์ Boot", "Boot scripts"), v -> startActivity(new Intent(this, PlusBootActivity.class)))));
-        actions.addView(PlusUi.twoButtons(this,
-            PlusUi.secondaryButton(this, th("จัดการสิทธิ์", "Permissions"), v -> startActivity(new Intent(this, PlusPermissionsActivity.class))),
-            PlusUi.secondaryButton(this, th("ตั้งค่า", "Settings"), v -> startActivity(new Intent(this, PlusSettingsActivity.class)))));
-        root.addView(actions);
+        // ---- status: every row opens the screen that fixes it
+        root.addView(PlusUi.section(this, th("สถานะ", "Status")));
+        LinearLayout status = PlusUi.panel(this);
+        bootstrapRow = PlusUi.statusRow(this, "Bootstrap", v -> openTerminal());
+        apiRow = PlusUi.statusRow(this, "Termux API", v -> onApiRowTapped());
+        bootRow = PlusUi.statusRow(this, th("สคริปต์ตอนเปิดเครื่อง", "Boot scripts"),
+            v -> startActivity(new Intent(this, PlusBootActivity.class)));
+        permissionRow = PlusUi.statusRow(this, th("สิทธิ์", "Permissions"),
+            v -> startActivity(new Intent(this, PlusPermissionsActivity.class)));
+        batteryRow = PlusUi.statusRow(this, th("ประหยัดแบตเตอรี่", "Battery optimization"),
+            v -> openBatterySettings());
+        status.addView(bootstrapRow.view);
+        status.addView(PlusUi.divider(this));
+        status.addView(apiRow.view);
+        status.addView(PlusUi.divider(this));
+        status.addView(bootRow.view);
+        status.addView(PlusUi.divider(this));
+        status.addView(permissionRow.view);
+        status.addView(PlusUi.divider(this));
+        status.addView(batteryRow.view);
+        root.addView(status);
+        root.addView(PlusUi.outlineButton(this, th("ตรวจสอบและซ่อมแซม", "Check and repair"),
+            v -> refreshStatus(true)));
+        root.addView(PlusUi.gap(this, 10));
 
-        // ------------------------------------------------------------------ quick actions
-        LinearLayout quick = PlusUi.card(this);
-        quick.addView(PlusUi.heading(this, th("คำสั่งด่วน", "Quick actions")));
-        quick.addView(PlusUi.body(this, th(
-            "คำสั่งจะรันในเซสชัน Terminal ของคุณ",
-            "Commands run inside your Termux terminal session"), PlusUi.MUTED));
-        quick.addView(PlusUi.gap(this, 6));
-        addQuickAction(quick, th("อัปเดตแพ็กเกจทั้งหมด", "Update all packages"),
-            "pkg update -y && pkg upgrade -y", th("กำลังอัปเดตแพ็กเกจ", "Updating packages"));
-        addQuickAction(quick, th("ติดตั้งเครื่องมือพื้นฐาน", "Install essential tools"),
-            "pkg install -y git curl wget nano openssh", th("กำลังติดตั้งเครื่องมือพื้นฐาน", "Installing essential tools"));
-        addQuickAction(quick, th("ตั้งค่าพื้นที่เก็บข้อมูล", "Set up shared storage"),
-            "termux-setup-storage", th("กำลังตั้งค่าพื้นที่เก็บข้อมูล", "Setting up storage"));
-        addQuickAction(quick, th("เปิด SSH server", "Start SSH server"),
-            "pkg install -y openssh && sshd", th("กำลังเปิด SSH", "Starting SSH"));
+        // ---- tools
+        root.addView(PlusUi.section(this, th("เครื่องมือ", "Tools")));
+        LinearLayout tools = PlusUi.panel(this);
+        tools.addView(PlusUi.listRow(this, th("ทดลองคำสั่ง API", "API playground"),
+            th("รันคำสั่ง termux-* และดูผลลัพธ์ในแอป", "Run termux-* commands and read the output here"),
+            v -> startActivity(new Intent(this, PlusApiActivity.class))));
+        tools.addView(PlusUi.divider(this));
+        tools.addView(PlusUi.listRow(this, th("สคริปต์ Boot", "Boot scripts"),
+            th("สร้าง แก้ไข เปิด/ปิดสคริปต์ที่รันหลังบูต", "Create, edit and switch scripts that run after boot"),
+            v -> startActivity(new Intent(this, PlusBootActivity.class))));
+        tools.addView(PlusUi.divider(this));
+        tools.addView(PlusUi.listRow(this, th("จัดการสิทธิ์", "Permissions"),
+            th("ให้สิทธิ์ที่คำสั่ง API ต้องใช้", "Grant what the API commands need"),
+            v -> startActivity(new Intent(this, PlusPermissionsActivity.class))));
+        tools.addView(PlusUi.divider(this));
+        tools.addView(PlusUi.listRow(this, th("ตั้งค่า", "Settings"),
+            th("ภาษา ซ่อมแซม และตั้งค่า Terminal", "Language, repair and Terminal settings"),
+            v -> startActivity(new Intent(this, PlusSettingsActivity.class))));
+        root.addView(tools);
+
+        // ---- quick actions (run in a visible terminal session)
+        root.addView(PlusUi.section(this, th("คำสั่งด่วน", "Quick actions")));
+        LinearLayout quick = PlusUi.panel(this);
+        addQuick(quick, th("อัปเดตแพ็กเกจทั้งหมด", "Update all packages"),
+            "pkg update -y && pkg upgrade -y");
+        quick.addView(PlusUi.divider(this));
+        addQuick(quick, th("ติดตั้งเครื่องมือพื้นฐาน", "Install essential tools"),
+            "pkg install -y git curl wget nano openssh");
+        quick.addView(PlusUi.divider(this));
+        addQuick(quick, th("ตั้งค่าพื้นที่เก็บข้อมูลร่วม", "Set up shared storage"),
+            "termux-setup-storage");
+        quick.addView(PlusUi.divider(this));
+        addQuick(quick, th("เปิด SSH server", "Start SSH server"),
+            "pkg install -y openssh && sshd && echo \"sshd: port 8022, user: $(whoami)\"");
         root.addView(quick);
+        root.addView(PlusUi.mutedText(this, th(
+            "คำสั่งด่วนจะเปิดเซสชันใหม่ใน Terminal ให้เห็นผลลัพธ์",
+            "Quick actions open a new Terminal session so you can see the output")));
+        root.addView(PlusUi.gap(this, 18));
 
-        // ------------------------------------------------------------------ about
-        LinearLayout about = PlusUi.card(this);
-        about.addView(PlusUi.heading(this, th("เกี่ยวกับ TermuxPlus", "About TermuxPlus")));
-        about.addView(PlusUi.body(this, th(
-            "TermuxPlus รวม Termux, Termux:API และ Termux:Boot ไว้ใน APK เดียว ปรับ UI ให้ใช้งานง่ายขึ้น "
-                + "และต้องติดตั้งแทน Termux เดิม (package com.termux)",
-            "TermuxPlus bundles Termux, Termux:API and Termux:Boot into one APK with a friendlier UI. "
-                + "It replaces the official Termux package (com.termux)."), PlusUi.MUTED));
-        about.addView(PlusUi.gap(this, 6));
-        Button project = PlusUi.secondaryButton(this, th("เปิดหน้าโปรเจกต์", "Open project page"),
-            v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/SPFT-section/TermuxPlus"))));
-        about.addView(project);
-        root.addView(about);
+        // ---- about
+        root.addView(PlusUi.mutedText(this, th(
+            "TermuxPlus รวม Termux, Termux:API และ Termux:Boot ไว้ใน APK เดียว ใช้ package com.termux "
+                + "จึงติดตั้งคู่กับ Termux ตัวจริงไม่ได้",
+            "TermuxPlus bundles Termux, Termux:API and Termux:Boot in one APK. It uses the com.termux "
+                + "package, so it cannot be installed next to the official Termux.")));
+        root.addView(PlusUi.gap(this, 6));
+        root.addView(PlusUi.outlineButton(this, th("เปิดหน้าโปรเจกต์", "Open project page"),
+            v -> startActivity(new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://github.com/SPFT-section/TermuxPlus")))));
 
         setContentView(scroll);
-
         showFirstRunNotice();
-        refreshStatus(false);
     }
 
     @Override
@@ -120,9 +126,8 @@ public class PlusHomeActivity extends PlusBaseActivity {
         refreshStatus(false);
     }
 
-    private void addQuickAction(LinearLayout parent, String label, String command, String toast) {
-        Button button = PlusUi.secondaryButton(this, label, v -> runInTerminal(command, toast));
-        parent.addView(button);
+    private void addQuick(LinearLayout parent, String label, String command) {
+        parent.addView(PlusUi.listRow(this, label, null, v -> runInTerminal(label, command)));
     }
 
     private void openTerminal() {
@@ -132,85 +137,156 @@ public class PlusHomeActivity extends PlusBaseActivity {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
         } catch (Exception e) {
-            Toast.makeText(this, e.toString(), Toast.LENGTH_LONG).show();
+            toast(e.toString());
         }
     }
 
-    private void runInTerminal(String command, String toast) {
+    private void runInTerminal(String label, String command) {
         if (!PlusSetup.isBootstrapInstalled()) {
-            Toast.makeText(this, th("ติดตั้ง Termux ก่อนโดยเปิด Terminal หนึ่งครั้ง",
-                "Open Terminal once to finish the bootstrap install first"), Toast.LENGTH_LONG).show();
+            toast(th("เปิด Terminal หนึ่งครั้งเพื่อติดตั้ง bootstrap ก่อน",
+                "Open Terminal once to finish the bootstrap install first"));
             openTerminal();
             return;
         }
-        try {
-            Intent intent = new Intent();
-            intent.setClassName(this, "com.termux.app.RunCommandService");
-            intent.setAction(TermuxConstants.TERMUX_APP.RUN_COMMAND_SERVICE.ACTION_RUN_COMMAND);
-            intent.putExtra(TermuxConstants.TERMUX_APP.RUN_COMMAND_SERVICE.EXTRA_COMMAND_PATH,
-                PlusSetup.PREFIX_BIN + "/bash");
-            intent.putExtra(TermuxConstants.TERMUX_APP.RUN_COMMAND_SERVICE.EXTRA_ARGUMENTS,
-                new String[]{"-c", command});
-            intent.putExtra(TermuxConstants.TERMUX_APP.RUN_COMMAND_SERVICE.EXTRA_BACKGROUND, false);
-            intent.putExtra(TermuxConstants.TERMUX_APP.RUN_COMMAND_SERVICE.EXTRA_COMMAND_LABEL, toast);
-            startService(intent);
-            Toast.makeText(this, toast, Toast.LENGTH_SHORT).show();
-        } catch (Exception e) {
-            Toast.makeText(this, th("เปิด Terminal แล้วรันคำสั่งด้วยตัวเอง: ", "Open Terminal and run: ") + command,
-                Toast.LENGTH_LONG).show();
+        if (!PlusSetup.runInTerminal(this, label, command)) {
+            toast(th("เริ่มคำสั่งไม่สำเร็จ ลองเปิด Terminal แล้วพิมพ์เอง: ", "Could not start it. Open Terminal and run: ")
+                + command);
             openTerminal();
         }
     }
 
-    private void refreshStatus(boolean repair) {
-        boolean bootstrap = PlusSetup.isBootstrapInstalled();
-        bootstrapStatus.setText(th("Bootstrap: ", "Bootstrap: ")
-            + (bootstrap ? th("ติดตั้งแล้ว", "installed") : th("ยังไม่ได้ติดตั้ง — เปิด Terminal", "not installed — open Terminal")));
-        bootstrapStatus.setTextColor(bootstrap ? PlusUi.GREEN : PlusUi.RED);
-
-        boolean api = PlusSetup.isApiPackageInstalled();
-        boolean patched = PlusSetup.isApiPackagePatched();
-        if (!bootstrap) {
-            apiStatus.setText(th("TermuxPlus API: รอ bootstrap", "TermuxPlus API: waiting for bootstrap"));
-            apiStatus.setTextColor(PlusUi.MUTED);
-        } else if (patched) {
-            apiStatus.setText(th("TermuxPlus API: พร้อมใช้งาน (57 คำสั่ง)", "TermuxPlus API: ready (57 commands)"));
-            apiStatus.setTextColor(PlusUi.GREEN);
-        } else if (api) {
-            apiStatus.setText(th("TermuxPlus API: ต้องซ่อมแซม (พบแพ็กเกจเวอร์ชันอื่น)", "TermuxPlus API: needs repair (different package found)"));
-            apiStatus.setTextColor(PlusUi.AMBER);
+    private void onApiRowTapped() {
+        if (!missingDependencies.isEmpty()) {
+            final String deps = missingDependencies;
+            new AlertDialog.Builder(this)
+                .setTitle(th("ติดตั้งแพ็กเกจที่ขาด", "Install missing packages"))
+                .setMessage(th("คำสั่ง termux-* ต้องใช้: ", "The termux-* commands need: ") + deps)
+                .setPositiveButton(th("ติดตั้ง", "Install"), (d, w) ->
+                    runInTerminal(th("ติดตั้งแพ็กเกจที่ขาด", "Install missing packages"), "pkg install -y " + deps))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
         } else {
-            apiStatus.setText(th("TermuxPlus API: กำลังติดตั้ง...", "TermuxPlus API: installing..."));
-            apiStatus.setTextColor(PlusUi.AMBER);
+            refreshStatus(true);
         }
+    }
 
-        int bootCount = PlusSetup.listBootScripts().size();
-        bootStatus.setText(th("สคริปต์ตอนเปิดเครื่อง: ", "Boot scripts: ") + bootCount);
-        bootStatus.setTextColor(bootCount > 0 ? PlusUi.GREEN : PlusUi.MUTED);
+    private void openBatterySettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (Exception ignored) {
+                toast(e.toString());
+            }
+        }
+    }
 
+    private void refreshStatus(final boolean repair) {
+        // Cheap, main-thread safe checks first.
         int granted = countGrantedCorePermissions();
-        permissionStatus.setText(th("สิทธิ์หลักที่ให้แล้ว: ", "Core permissions granted: ") + granted + "/6");
-        permissionStatus.setTextColor(granted >= 4 ? PlusUi.GREEN : PlusUi.AMBER);
+        permissionRow.set(th("ให้สิทธิ์หลักแล้ว ", "Core permissions granted ") + granted + "/6",
+            granted >= 4 ? PlusUi.State.OK : PlusUi.State.WARN);
 
         boolean ignoring = false;
         if (Build.VERSION.SDK_INT >= 23) {
-            PowerManager powerManager = (PowerManager) getSystemService(Context.POWER_SERVICE);
-            ignoring = powerManager != null && powerManager.isIgnoringBatteryOptimizations(getPackageName());
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            ignoring = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
         }
-        batteryStatus.setText(th("ประหยัดแบตเตอรี่: ", "Battery optimization: ")
-            + (ignoring ? th("ปิดให้แล้ว (แนะนำ)", "disabled (recommended)") : th("ยังเปิดอยู่ — อาจทำให้เซสชันถูกฆ่า", "still enabled — sessions may be killed")));
-        batteryStatus.setTextColor(ignoring ? PlusUi.GREEN : PlusUi.AMBER);
+        batteryRow.set(ignoring
+                ? th("ปิดให้แล้ว (แนะนำ)", "Disabled (recommended)")
+                : th("ยังเปิดอยู่ เซสชันอาจถูกระบบปิด แตะเพื่อแก้", "Still on, sessions may be killed. Tap to fix"),
+            ignoring ? PlusUi.State.OK : PlusUi.State.WARN);
 
-        if (bootstrap) {
-            PlusSetup.ensureApiPackage(this, (ok, message) -> {
-                apiStatus.setText("TermuxPlus API: " + message);
-                apiStatus.setTextColor(ok ? PlusUi.GREEN : PlusUi.RED);
-            });
+        // File checks run off the main thread.
+        PlusSetup.loadStatus(status -> {
+            if (isFinishing() || isDestroyed()) return;
+            applyStatus(status);
+
+            if (status.bootstrap && !status.apiPatched && !status.installing) {
+                apiRow.set(th("กำลังติดตั้ง...", "Installing..."), PlusUi.State.WARN);
+                PlusSetup.ensureApiPackage(this, repair, (ok, message) -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    handleInstallResult(ok, message, repair);
+                });
+            } else if (repair && !status.bootstrap) {
+                openTerminal();
+            }
+        });
+    }
+
+    private void applyStatus(PlusSetup.Status s) {
+        if (s.bootstrap) {
+            bootstrapRow.set(th("ติดตั้งแล้ว", "Installed"), PlusUi.State.OK);
+        } else {
+            bootstrapRow.set(th("ยังไม่ได้ติดตั้ง แตะเพื่อเปิด Terminal", "Not installed. Tap to open Terminal"),
+                PlusUi.State.BAD);
         }
 
-        if (repair && !bootstrap) {
-            openTerminal();
+        if (!s.bootstrap) {
+            apiRow.set(th("รอ bootstrap", "Waiting for bootstrap"), PlusUi.State.IDLE);
+        } else if (s.apiPatched) {
+            missingDependencies = join(s.missingDependencies);
+            if (s.missingDependencies.isEmpty()) {
+                apiRow.set(th("พร้อมใช้งาน", "Ready"), PlusUi.State.OK);
+            } else {
+                apiRow.set(th("ขาดแพ็กเกจ: ", "Missing packages: ") + missingDependencies
+                    + th(" แตะเพื่อติดตั้ง", ". Tap to install"), PlusUi.State.WARN);
+            }
+        } else if (s.installing) {
+            apiRow.set(th("กำลังติดตั้ง...", "Installing..."), PlusUi.State.WARN);
+        } else if (s.apiInstalled) {
+            apiRow.set(th("พบแพ็กเกจเวอร์ชันอื่น กำลังซ่อมแซม", "A different package was found, repairing"),
+                PlusUi.State.WARN);
+        } else {
+            apiRow.set(th("ยังไม่ได้ติดตั้ง", "Not installed"), PlusUi.State.WARN);
         }
+
+        if (s.bootScripts == 0) {
+            bootRow.set(th("ยังไม่มีสคริปต์", "No scripts yet"), PlusUi.State.IDLE);
+        } else {
+            bootRow.set(th("เปิดใช้งาน ", "Enabled ") + s.bootScriptsEnabled + "/" + s.bootScripts,
+                s.bootScriptsEnabled > 0 ? PlusUi.State.OK : PlusUi.State.IDLE);
+        }
+    }
+
+    private void handleInstallResult(boolean ok, String message, boolean userInitiated) {
+        switch (message) {
+            case "BOOTSTRAP_MISSING":
+                return;
+            case "COOLDOWN":
+            case "BUSY":
+                // Another attempt is running or just failed; keep whatever the status check showed.
+                PlusSetup.loadStatus(this::applyStatus);
+                return;
+            case "DPKG_BUSY":
+                apiRow.set(th("ตัวจัดการแพ็กเกจกำลังทำงานอยู่ จะลองใหม่เมื่อกลับมาหน้านี้",
+                    "The package manager is busy. Will retry when you come back"), PlusUi.State.WARN);
+                return;
+            default:
+                break;
+        }
+        if (ok) {
+            PlusSetup.loadStatus(this::applyStatus);
+            if (userInitiated) toast(th("ติดตั้ง Termux API สำเร็จ", "Termux API installed"));
+        } else {
+            apiRow.set(th("ติดตั้งไม่สำเร็จ แตะเพื่อลองใหม่", "Install failed. Tap to retry"), PlusUi.State.BAD);
+            new AlertDialog.Builder(this)
+                .setTitle(th("ติดตั้ง Termux API ไม่สำเร็จ", "Termux API install failed"))
+                .setMessage(message)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+        }
+    }
+
+    private static String join(java.util.List<String> items) {
+        StringBuilder sb = new StringBuilder();
+        for (String item : items) {
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(item);
+        }
+        return sb.toString();
     }
 
     private int countGrantedCorePermissions() {

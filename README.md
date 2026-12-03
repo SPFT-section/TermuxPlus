@@ -19,7 +19,7 @@ API Playground และ Boot Manager ที่ใช้งานง่ายข
   - หน้า Home แบบแดชบอร์ด + สถานะการตั้งค่า + ซ่อมแซม
   - Permission Center อธิบายว่าสิทธิ์แต่ละตัวใช้ทำอะไร
   - API Playground เรียกคำสั่ง `termux-*` แล้วดูผลลัพธ์ในแอป
-  - Boot Manager สร้าง/เปิด-ปิด/ทดสอบ/ลบสคริปต์
+  - Boot Manager สร้าง/แก้ไข/เปิด-ปิด/ทดสอบ/ลบสคริปต์ (ปิดสคริปต์ = เปลี่ยนชื่อเป็น `ชื่อ.disabled` ซึ่งตอนบูตจะถูกข้าม)
   - สลับภาษาไทย/อังกฤษได้ (ตามระบบเป็นค่าเริ่มต้น)
   - คำสั่งด่วน: อัปเดตแพ็กเกจ, ติดตั้งเครื่องมือพื้นฐาน, ตั้งค่า storage, เปิด SSH
 
@@ -98,6 +98,14 @@ ls ~/.termux/boot
 
 `termux-api-start` / `termux-api-stop` ก็ถูกแก้ให้ชี้ `KeepAliveService` ของแอปนี้แล้ว
 แต่ปกติไม่ต้องเรียกเอง เพราะตัวรับคำสั่งถูกเริ่มพร้อมแอป
+
+## หมายเหตุสำหรับนักพัฒนา
+
+- คำสั่งด่วน/ปุ่ม "เปิดใน Terminal" เรียก `TermuxService` ของแอปโดยตรง ไม่ผ่าน `RunCommandService`
+  (ซึ่งจะปฏิเสธทุกคำสั่งถ้ายังไม่ตั้ง `allow-external-apps=true`)
+- API Playground และ Test run ใช้ environment เดียวกับ shell จริง (`TermuxShellEnvironment`)
+  ห้ามตั้ง `LD_LIBRARY_PATH` เองบน bootstrap android-7 เพราะจะทำให้ `am` ที่คำสั่ง `termux-*` เรียกพัง
+- สีของ UI อยู่ที่ `res/values/plus_colors.xml` และ `values-night/plus_colors.xml` (ตามโหมดสว่าง/มืดของระบบ)
 
 ## ข้อจำกัดที่ทราบ
 

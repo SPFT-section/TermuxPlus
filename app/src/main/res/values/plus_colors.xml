@@ -1,4 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="plus_icon_background">#0D47A1</color>
+    <color name="plus_icon_background">#12352A</color>
+
+    <!-- TermuxPlus UI tokens (light). Dark values live in values-night/plus_colors.xml. -->
+    <color name="plus_bg">#F2F5F0</color>
+    <color name="plus_surface">#FFFFFF</color>
+    <color name="plus_line">#D8DFD6</color>
+    <color name="plus_text">#14201A</color>
+    <color name="plus_muted">#5A6A61</color>
+    <color name="plus_accent">#1F7A4D</color>
+    <color name="plus_on_accent">#FFFFFF</color>
+    <color name="plus_accent_soft">#DCEEE2</color>
+    <color name="plus_ok">#1F7A4D</color>
+    <color name="plus_warn">#9A5B00</color>
+    <color name="plus_bad">#B3261E</color>
+    <color name="plus_code_bg">#E8EEE6</color>
 </resources>

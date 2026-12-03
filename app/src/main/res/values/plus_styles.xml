@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.TermuxPlus" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">#0D47A1</item>
-        <item name="android:navigationBarColor">#F4F6FA</item>
-        <item name="android:colorAccent">#1565C0</item>
-        <item name="android:windowBackground">#F4F6FA</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">@color/plus_accent</item>
+        <item name="android:windowBackground">@color/plus_bg</item>
+        <item name="android:statusBarColor">@color/plus_bg</item>
+        <item name="android:navigationBarColor">@color/plus_bg</item>
     </style>
 </resources>
