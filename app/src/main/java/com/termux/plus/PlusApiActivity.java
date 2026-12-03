@@ -3,22 +3,26 @@ package com.termux.plus;
 import android.app.AlertDialog;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class PlusApiActivity extends PlusBaseActivity {
 
-    private String th(String th, String en) {
-        return PlusLocale.isThai(this) ? th : en;
-    }
+    /** Commands that change the phone or reach other people. They ask first, whatever the user typed. */
+    private static final String[] RISKY = {
+        "termux-sms-send", "termux-telephony-call", "termux-wifi-enable", "termux-wallpaper",
+        "termux-job-scheduler", "termux-infrared-transmit", "termux-saf-rm", "termux-keystore delete"
+    };
 
     private static final class ApiItem {
         final String categoryTh;
@@ -42,6 +46,7 @@ public class PlusApiActivity extends PlusBaseActivity {
     }
 
     private final List<ApiItem> items = new ArrayList<>();
+    private LinearLayout listContainer;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,66 +58,102 @@ public class PlusApiActivity extends PlusBaseActivity {
         scroll.addView(root);
         setContentView(scroll);
 
-        root.addView(PlusUi.title(this, th("Termux API", "Termux API")));
-        root.addView(PlusUi.body(this, th(
-            "คำสั่ง Termux:API ทั้งหมดถูกรวมไว้ในแอปแล้ว ไม่ต้องติดตั้ง Termux:API แยก "
-                + "แตะคำสั่งเพื่อรันและดูผลลัพธ์ด้านในแอป",
-            "All Termux:API commands are built into this app — no separate Termux:API APK needed. "
-                + "Tap a command to run it and see the result in-app."), PlusUi.MUTED));
+        root.addView(PlusUi.title(this, "Termux API"));
+        root.addView(PlusUi.subtitle(this, th(
+            "คำสั่ง termux-* ทั้งหมดอยู่ในแอปนี้แล้ว ไม่ต้องติดตั้ง Termux:API แยก แตะคำสั่งเพื่อรันและดูผลลัพธ์",
+            "All termux-* commands are built in, no separate Termux:API app needed. Tap one to run it and see the output.")));
+
+        final EditText search = new EditText(this);
+        search.setHint(th("ค้นหาคำสั่ง", "Search commands"));
+        search.setSingleLine(true);
+        search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        search.setTextColor(PlusUi.text(this));
+        search.setHintTextColor(PlusUi.muted(this));
+        root.addView(search);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) { rebuildList(s.toString()); }
+        });
         root.addView(PlusUi.gap(this, 8));
 
+        listContainer = new LinearLayout(this);
+        listContainer.setOrientation(LinearLayout.VERTICAL);
+        root.addView(listContainer);
+        rebuildList("");
+    }
+
+    private boolean matches(ApiItem item, String query) {
+        if (query.isEmpty()) return true;
+        String haystack = (item.command + " " + item.titleTh + " " + item.titleEn + " "
+            + item.descTh + " " + item.descEn + " " + item.categoryTh + " " + item.categoryEn)
+            .toLowerCase(Locale.ROOT);
+        return haystack.contains(query);
+    }
+
+    private void rebuildList(String rawQuery) {
+        listContainer.removeAllViews();
+        String query = rawQuery.trim().toLowerCase(Locale.ROOT);
         String lastCategory = null;
-        for (ApiItem item : items) {
+        LinearLayout panel = null;
+        int shown = 0;
+        for (final ApiItem item : items) {
+            if (!matches(item, query)) continue;
             String category = th(item.categoryTh, item.categoryEn);
             if (!category.equals(lastCategory)) {
-                root.addView(PlusUi.gap(this, 6));
-                root.addView(PlusUi.heading(this, category));
+                listContainer.addView(PlusUi.section(this, category));
+                panel = PlusUi.panel(this);
+                listContainer.addView(panel);
                 lastCategory = category;
+            } else {
+                panel.addView(PlusUi.divider(this));
             }
-            root.addView(buildItemCard(item));
+            panel.addView(PlusUi.listRow(this, th(item.titleTh, item.titleEn),
+                item.command, v -> showRunDialog(item)));
+            shown++;
+        }
+        if (shown == 0) {
+            listContainer.addView(PlusUi.mutedText(this, th("ไม่พบคำสั่งที่ตรงกับคำค้น", "No commands match your search")));
         }
     }
 
-    private LinearLayout buildItemCard(ApiItem item) {
-        LinearLayout card = PlusUi.card(this);
-        card.addView(PlusUi.heading(this, th(item.titleTh, item.titleEn)));
-        TextView command = PlusUi.body(this, "$ " + item.command, PlusUi.ACCENT_DARK);
-        command.setTypeface(Typeface.MONOSPACE);
-        card.addView(command);
-        card.addView(PlusUi.body(this, th(item.descTh, item.descEn), PlusUi.MUTED));
-        card.setOnClickListener(v -> showRunDialog(item));
-        return card;
+    private static boolean isRisky(String command) {
+        // contains(), not startsWith(): "echo hi; termux-sms-send ..." must still ask first.
+        for (String risky : RISKY) {
+            if (command.contains(risky)) return true;
+        }
+        return false;
     }
 
-    private void showRunDialog(ApiItem item) {
+    private void showRunDialog(final ApiItem item) {
         if (!PlusSetup.isBootstrapInstalled()) {
-            Toast.makeText(this, th("เปิด Terminal หนึ่งครั้งเพื่อติดตั้ง bootstrap ก่อน",
-                "Open Terminal once to install the bootstrap first"), Toast.LENGTH_LONG).show();
+            toast(th("เปิด Terminal หนึ่งครั้งเพื่อติดตั้ง bootstrap ก่อน",
+                "Open Terminal once to install the bootstrap first"));
             return;
         }
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        int pad = PlusUi.dp(this, 16);
-        content.setPadding(pad, pad, pad, 0);
+        int pad = PlusUi.dp(this, 20);
+        content.setPadding(pad, PlusUi.dp(this, 8), pad, 0);
+
+        content.addView(PlusUi.mutedText(this, th(item.descTh, item.descEn)));
+        content.addView(PlusUi.gap(this, 8));
 
         final EditText input = new EditText(this);
         input.setText(item.command);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         input.setTypeface(Typeface.MONOSPACE);
+        input.setTextSize(13);
         content.addView(input);
 
-        final TextView output = new TextView(this);
-        output.setTextSize(12);
-        output.setTypeface(Typeface.MONOSPACE);
-        output.setTextColor(PlusUi.TEXT);
-        output.setText(th("กด \"รัน\" เพื่อดูผลลัพธ์", "Tap Run to see the output"));
+        final TextView output = PlusUi.code(this, th("กด \"รัน\" เพื่อดูผลลัพธ์", "Tap Run to see the output"));
         ScrollView outputScroll = new ScrollView(this);
-        outputScroll.setPadding(0, PlusUi.dp(this, 8), 0, 0);
+        outputScroll.setPadding(0, PlusUi.dp(this, 10), 0, 0);
         outputScroll.addView(output);
-        LinearLayout.LayoutParams outputLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, PlusUi.dp(this, 180));
-        content.addView(outputScroll, outputLp);
+        content.addView(outputScroll, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, PlusUi.dp(this, 190)));
 
         final AlertDialog dialog = new AlertDialog.Builder(this)
             .setTitle(th(item.titleTh, item.titleEn))
@@ -124,17 +165,20 @@ public class PlusApiActivity extends PlusBaseActivity {
 
         dialog.setOnShowListener(d -> {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                String command = input.getText().toString().trim();
+                final String command = input.getText().toString().trim();
                 if (command.isEmpty()) return;
-                output.setText(th("กำลังรัน...", "Running..."));
-                new Thread(() -> {
-                    PlusSetup.CommandResult result = PlusSetup.runCommand(45,
-                        PlusSetup.PREFIX_BIN + "/bash", "-c", command);
-                    String text = result.combinedOutput();
-                    if (text.isEmpty()) text = th("(ไม่มีผลลัพธ์) exit code ", "(no output) exit code ") + result.exitCode;
-                    final String finalText = text;
-                    runOnUiThread(() -> output.setText(finalText));
-                }, "TermuxPlusApiRun").start();
+                if (isRisky(command)) {
+                    new AlertDialog.Builder(this)
+                        .setTitle(th("รันคำสั่งนี้จริงหรือไม่?", "Run this command?"))
+                        .setMessage(command + "\n\n" + th(
+                            "คำสั่งนี้เปลี่ยนค่าในเครื่องหรือติดต่อผู้อื่นจริง ตรวจสอบให้แน่ใจก่อนรัน",
+                            "This really changes the phone or contacts someone. Check it before you run it."))
+                        .setPositiveButton(th("รัน", "Run"), (x, y) -> execute(command, output))
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show();
+                } else {
+                    execute(command, output);
+                }
             });
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
                 android.content.ClipboardManager clipboard =
@@ -142,12 +186,29 @@ public class PlusApiActivity extends PlusBaseActivity {
                 if (clipboard != null) {
                     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("termux",
                         input.getText().toString()));
-                    Toast.makeText(this, th("คัดลอกแล้ว", "Copied"), Toast.LENGTH_SHORT).show();
+                    toast(th("คัดลอกแล้ว", "Copied"));
                 }
             });
         });
-
         dialog.show();
+    }
+
+    private void execute(final String command, final TextView output) {
+        output.setText(th("กำลังรัน (รอสูงสุด 45 วินาที)...", "Running (up to 45 seconds)..."));
+        new Thread(() -> {
+            PlusSetup.CommandResult result = PlusSetup.runCommand(this, 45,
+                PlusSetup.PREFIX_BIN + "/bash", "-c", command);
+            String text = result.combinedOutput();
+            if (text.isEmpty()) text = th("(ไม่มีผลลัพธ์)", "(no output)");
+            text += "\n\nexit code " + result.exitCode;
+            String lower = text.toLowerCase(Locale.ROOT);
+            if (result.exitCode != 0 && lower.contains("permission")) {
+                text += "\n" + th("ดูเหมือนยังไม่ได้ให้สิทธิ์ ไปที่ \"จัดการสิทธิ์\" จากหน้าแรก",
+                    "This looks like a missing permission. Open \"Permissions\" from the home screen.");
+            }
+            final String finalText = text;
+            runOnUiThread(() -> output.setText(finalText));
+        }, "TermuxPlusApiRun").start();
     }
 
     private void add(String catTh, String catEn, String command, String titleTh, String titleEn,
@@ -189,12 +250,12 @@ public class PlusApiActivity extends PlusBaseActivity {
         String commEn = "Communication";
         add(commTh, commEn, "termux-sms-list -l 5", "รายการ SMS", "SMS list", "ดู SMS ล่าสุด", "List recent SMS messages");
         add(commTh, commEn, "termux-sms-inbox -l 5", "กล่องข้อความ", "SMS inbox", "อ่านกล่องข้อความขาเข้า", "Read the SMS inbox");
-        add(commTh, commEn, "termux-sms-send -n 0812345678 \"สวัสดี\"", "ส่ง SMS", "Send SMS", "ส่ง SMS ไปยังหมายเลขที่กำหนด", "Send an SMS to a number");
+        add(commTh, commEn, "termux-sms-send -n 0800000000 \"สวัสดี\"", "ส่ง SMS", "Send SMS", "ส่ง SMS ไปยังหมายเลขที่กำหนด", "Send an SMS to a number");
         add(commTh, commEn, "termux-call-log -l 5", "ประวัติการโทร", "Call log", "ดูประวัติการโทรล่าสุด", "Show recent calls");
         add(commTh, commEn, "termux-contact-list", "รายชื่อผู้ติดต่อ", "Contacts", "ดูรายชื่อผู้ติดต่อทั้งหมด", "List all contacts");
         add(commTh, commEn, "termux-telephony-deviceinfo", "ข้อมูลโทรศัพท์", "Telephony info", "ข้อมูลเครือข่ายและเครื่อง", "Network and device telephony info");
         add(commTh, commEn, "termux-telephony-cellinfo", "ข้อมูลเซลล์", "Cell info", "ข้อมูลเสาสัญญาณที่เชื่อมต่อ", "Connected cell tower info");
-        add(commTh, commEn, "termux-telephony-call 0812345678", "โทรออก", "Phone call", "เปิดการโทรออกไปยังหมายเลข", "Place a phone call");
+        add(commTh, commEn, "termux-telephony-call 0800000000", "โทรออก", "Phone call", "เปิดการโทรออกไปยังหมายเลข", "Place a phone call");
 
         String mediaTh = "เสียง กล้อง และสื่อ";
         String mediaEn = "Audio, camera & media";

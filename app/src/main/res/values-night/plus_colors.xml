@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="plus_bg">#0E1814</color>
+    <color name="plus_surface">#15231D</color>
+    <color name="plus_line">#25392F</color>
+    <color name="plus_text">#E4EEE8</color>
+    <color name="plus_muted">#8DA499</color>
+    <color name="plus_accent">#6FD6A0</color>
+    <color name="plus_on_accent">#07130D</color>
+    <color name="plus_accent_soft">#1C3227</color>
+    <color name="plus_ok">#6FD6A0</color>
+    <color name="plus_warn">#F0B45A</color>
+    <color name="plus_bad">#FF8A80</color>
+    <color name="plus_code_bg">#0A120F</color>
+</resources>

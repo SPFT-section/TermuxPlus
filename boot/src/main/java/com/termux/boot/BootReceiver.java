@@ -18,6 +18,9 @@ public class BootReceiver extends BroadcastReceiver {
     public static final int TERMUX_BOOT_JOB_ID_BASE = 1000;
     static int jobId = TERMUX_BOOT_JOB_ID_BASE;
 
+    /** Scripts renamed to "<name>.disabled" from the TermuxPlus boot manager are not run. */
+    public static final String DISABLED_SUFFIX = ".disabled";
+
     @Override
     public void onReceive(Context context, Intent intent) {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
@@ -32,7 +35,10 @@ public class BootReceiver extends BroadcastReceiver {
 
         StringBuilder logMessage = new StringBuilder();
         for (File file : files) {
-            if (!file.isFile()) return;
+            // Skip sub-directories (the upstream code returned here, which silently dropped every
+            // script sorted after a directory) and scripts the user disabled in TermuxPlus.
+            if (!file.isFile()) continue;
+            if (file.getName().endsWith(DISABLED_SUFFIX)) continue;
 
             if (logMessage.length() > 0) logMessage.append(", ");
             logMessage.append(file.getName());

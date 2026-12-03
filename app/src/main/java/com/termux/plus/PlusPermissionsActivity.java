@@ -12,11 +12,10 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.PowerManager;
 import android.provider.Settings;
-import android.text.TextUtils;
-import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.TextView;
+
+import androidx.core.app.NotificationManagerCompat;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,12 +23,9 @@ import java.util.List;
 public class PlusPermissionsActivity extends PlusBaseActivity {
 
     private static final int REQ_PERMISSION = 4001;
+    private static final String POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS";
 
     private LinearLayout content;
-
-    private String th(String th, String en) {
-        return PlusLocale.isThai(this) ? th : en;
-    }
 
     private static final class Item {
         final String titleTh;
@@ -37,128 +33,115 @@ public class PlusPermissionsActivity extends PlusBaseActivity {
         final String reasonTh;
         final String reasonEn;
         final String permission;
-        final String action;
 
-        Item(String titleTh, String titleEn, String reasonTh, String reasonEn, String permission, String action) {
+        Item(String titleTh, String titleEn, String reasonTh, String reasonEn, String permission) {
             this.titleTh = titleTh;
             this.titleEn = titleEn;
             this.reasonTh = reasonTh;
             this.reasonEn = reasonEn;
             this.permission = permission;
-            this.action = action;
         }
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         ScrollView scroll = PlusUi.screen(this);
         content = PlusUi.column(this);
         scroll.addView(content);
         setContentView(scroll);
-
-        TextView title = PlusUi.title(this, th("สิทธิ์การใช้งาน", "Permissions"));
-        content.addView(title);
-        content.addView(PlusUi.body(this, th(
-            "TermuxPlus ใช้สิทธิ์เหล่านี้เพื่อให้คำสั่ง termux-* ทำงานได้เหมือนแอปแยกเดิม "
-                + "ระบบจะไม่ให้สิทธิ์อัตโนมัติเพื่อความปลอดภัย คุณเลือกให้เฉพาะที่ใช้",
-            "TermuxPlus needs these permissions so the termux-* commands behave like the original "
-                + "add-on apps. Android never grants them automatically, so enable only what you use."),
-            PlusUi.MUTED));
-        content.addView(PlusUi.gap(this, 12));
-
-        buildList();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (content != null) buildList();
+        buildList();
+    }
+
+    private List<Item> runtimeItems() {
+        List<Item> runtime = new ArrayList<>();
+        runtime.add(new Item("ที่เก็บข้อมูล", "Storage", "termux-storage-get และการเข้าถึงไฟล์", "termux-storage-get and file access", Manifest.permission.READ_EXTERNAL_STORAGE));
+        runtime.add(new Item("กล้อง", "Camera", "termux-camera-photo และ termux-camera-info", "termux-camera-photo and termux-camera-info", Manifest.permission.CAMERA));
+        runtime.add(new Item("ไมโครโฟน", "Microphone", "termux-microphone-record และ termux-speech-to-text", "termux-microphone-record and termux-speech-to-text", Manifest.permission.RECORD_AUDIO));
+        runtime.add(new Item("ตำแหน่ง", "Location", "termux-location และ termux-wifi-scaninfo", "termux-location and termux-wifi-scaninfo", Manifest.permission.ACCESS_FINE_LOCATION));
+        runtime.add(new Item("รายชื่อผู้ติดต่อ", "Contacts", "termux-contact-list", "termux-contact-list", Manifest.permission.READ_CONTACTS));
+        runtime.add(new Item("อ่าน SMS", "Read SMS", "termux-sms-list และ termux-sms-inbox", "termux-sms-list and termux-sms-inbox", Manifest.permission.READ_SMS));
+        runtime.add(new Item("ส่ง SMS", "Send SMS", "termux-sms-send", "termux-sms-send", Manifest.permission.SEND_SMS));
+        runtime.add(new Item("บันทึกการโทร", "Call log", "termux-call-log", "termux-call-log", Manifest.permission.READ_CALL_LOG));
+        runtime.add(new Item("โทรออก", "Phone calls", "termux-telephony-call", "termux-telephony-call", Manifest.permission.CALL_PHONE));
+        runtime.add(new Item("สถานะโทรศัพท์", "Phone state", "termux-telephony-deviceinfo และ termux-telephony-cellinfo", "termux-telephony-deviceinfo and termux-telephony-cellinfo", Manifest.permission.READ_PHONE_STATE));
+        runtime.add(new Item("เซนเซอร์ร่างกาย", "Body sensors", "termux-sensor บางตัว", "some termux-sensor sensors", Manifest.permission.BODY_SENSORS));
+        runtime.add(new Item("การแจ้งเตือน", "Notifications", "แสดงผลลัพธ์ของงานเบื้องหลัง (Android 13+)", "Show results of background jobs (Android 13+)", POST_NOTIFICATIONS));
+        return runtime;
     }
 
     private void buildList() {
         content.removeAllViews();
-        content.addView(PlusUi.title(this, th("สิทธิ์การใช้งาน", "Permissions")));
-        content.addView(PlusUi.body(this, th(
-            "แตะปุ่มเพื่อขอสิทธิ์ทีละรายการ สิทธิ์แบบพิเศษจะพาไปหน้าตั้งค่าของระบบ",
-            "Tap a button to request each permission. Special permissions open the system settings."),
-            PlusUi.MUTED));
-        content.addView(PlusUi.gap(this, 12));
+        content.addView(PlusUi.title(this, th("สิทธิ์", "Permissions")));
+        content.addView(PlusUi.subtitle(this, th(
+            "Android ไม่ให้สิทธิ์อัตโนมัติ เปิดเฉพาะที่คุณจะใช้ แต่ละข้อบอกว่าคำสั่งไหนต้องใช้",
+            "Android never grants these for you. Turn on only what you use; each line says which commands need it.")));
 
-        List<Item> runtime = new ArrayList<>();
-        runtime.add(new Item("ที่เก็บข้อมูล", "Storage", "สำหรับ termux-storage-get และการเข้าถึงไฟล์", "For termux-storage-get and file access", Manifest.permission.READ_EXTERNAL_STORAGE, null));
-        runtime.add(new Item("กล้อง", "Camera", "สำหรับ termux-camera-photo และ termux-camera-info", "For termux-camera-photo and termux-camera-info", Manifest.permission.CAMERA, null));
-        runtime.add(new Item("ไมโครโฟน", "Microphone", "สำหรับ termux-microphone-record และ termux-speech-to-text", "For termux-microphone-record and termux-speech-to-text", Manifest.permission.RECORD_AUDIO, null));
-        runtime.add(new Item("ตำแหน่ง", "Location", "สำหรับ termux-location", "For termux-location", Manifest.permission.ACCESS_FINE_LOCATION, null));
-        runtime.add(new Item("รายชื่อผู้ติดต่อ", "Contacts", "สำหรับ termux-contact-list", "For termux-contact-list", Manifest.permission.READ_CONTACTS, null));
-        runtime.add(new Item("SMS", "SMS", "สำหรับ termux-sms-list, termux-sms-inbox, termux-sms-send", "For termux-sms-list, termux-sms-inbox and termux-sms-send", Manifest.permission.READ_SMS, null));
-        runtime.add(new Item("บันทึกการโทร", "Call log", "สำหรับ termux-call-log", "For termux-call-log", Manifest.permission.READ_CALL_LOG, null));
-        runtime.add(new Item("โทรออก", "Phone calls", "สำหรับ termux-telephony-call", "For termux-telephony-call", Manifest.permission.CALL_PHONE, null));
-        runtime.add(new Item("เซนเซอร์", "Body sensors", "สำหรับ termux-sensor", "For termux-sensor", Manifest.permission.BODY_SENSORS, null));
-        runtime.add(new Item("การแจ้งเตือน", "Notifications", "เพื่อให้เห็นผลลัพธ์ของคำสั่งที่รันเบื้องหลัง (Android 13+)", "To show results of background commands (Android 13+)", "android.permission.POST_NOTIFICATIONS", null));
-
-        content.addView(PlusUi.heading(this, th("สิทธิ์ทั่วไป", "Runtime permissions")));
+        List<Item> runtime = runtimeItems();
+        final List<String> missing = new ArrayList<>();
         for (Item item : runtime) {
-            addRuntimeCard(item);
+            if (!isRuntimeGranted(item.permission)) missing.add(item.permission);
+        }
+        if (!missing.isEmpty() && Build.VERSION.SDK_INT >= 23) {
+            content.addView(PlusUi.button(this,
+                th("ให้ทุกสิทธิ์ที่ยังขาด (" + missing.size() + ")", "Grant all missing (" + missing.size() + ")"),
+                v -> requestPermissions(missing.toArray(new String[0]), REQ_PERMISSION)));
+            content.addView(PlusUi.gap(this, 8));
         }
 
-        content.addView(PlusUi.gap(this, 8));
-        content.addView(PlusUi.heading(this, th("สิทธิ์แบบพิเศษ", "Special access")));
-
-        addSpecialCard("ตั้งค่าระบบ (ความสว่าง/เสียง)", "Modify system settings",
-            "termux-brightness ต้องใช้สิทธิ์ này", "termux-brightness needs this", "write_settings");
-        addSpecialCard("แสดงทับแอปอื่น", "Display over other apps",
-            "termux-toast และ dialog อาจต้องใช้", "termux-toast and dialogs may need this", "overlay");
-        addSpecialCard("เข้าถึงไฟล์ทั้งหมด", "All files access",
-            "สำหรับ termux-storage-get และการอ่านไฟล์นอกบ้าน", "For termux-storage-get and files outside home", "all_files");
-        addSpecialCard("สถิติการใช้งาน", "Usage access",
-            "สำหรับ termux-notification-list และข้อมูลแอป", "For termux-notification-list and app info", "usage");
-        addSpecialCard("เข้าถึงการแจ้งเตือน", "Notification access",
-            "termux-notification-list ต้องเปิดในหน้านี้", "termux-notification-list requires this", "notification_listener");
-        addSpecialCard("ยกเว้นการประหยัดแบตเตอรี่", "Ignore battery optimizations",
-            "ช่วยไม่ให้ Android ปิดเซสชัน Terminal", "Stops Android from killing Terminal sessions", "battery");
-    }
-
-    private void addRuntimeCard(Item item) {
-        LinearLayout card = PlusUi.card(this);
-        card.addView(PlusUi.heading(this, th(item.titleTh, item.titleEn)));
-        card.addView(PlusUi.body(this, th(item.reasonTh, item.reasonEn), PlusUi.MUTED));
-
-        boolean granted = isRuntimeGranted(item.permission);
-        TextView state = PlusUi.badge(this, granted ? th("อนุญาตแล้ว", "granted") : th("ยังไม่อนุญาต", "not granted"),
-            granted ? PlusUi.GREEN : PlusUi.AMBER);
-        LinearLayout.LayoutParams stateLp = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        stateLp.topMargin = PlusUi.dp(this, 6);
-        card.addView(state, stateLp);
-
-        if (!granted) {
-            card.addView(PlusUi.gap(this, 6));
-            card.addView(PlusUi.secondaryButton(this, th("ขอสิทธิ์", "Grant"),
-                v -> requestPermissions(new String[]{item.permission}, REQ_PERMISSION)));
+        content.addView(PlusUi.section(this, th("สิทธิ์ทั่วไป", "Runtime permissions")));
+        LinearLayout runtimePanel = PlusUi.panel(this);
+        boolean first = true;
+        for (final Item item : runtime) {
+            if (!first) runtimePanel.addView(PlusUi.divider(this));
+            first = false;
+            boolean granted = isRuntimeGranted(item.permission);
+            android.view.View.OnClickListener onGrant = null;
+            if (!granted) onGrant = v -> requestPermissions(new String[]{item.permission}, REQ_PERMISSION);
+            PlusUi.StatusRow row = PlusUi.statusRow(this, th(item.titleTh, item.titleEn), onGrant);
+            row.set(th(item.reasonTh, item.reasonEn) + (granted ? "" : th(" แตะเพื่อขอสิทธิ์", ". Tap to grant")),
+                granted ? PlusUi.State.OK : PlusUi.State.WARN);
+            runtimePanel.addView(row.view);
         }
-        content.addView(card);
+        content.addView(runtimePanel);
+
+        content.addView(PlusUi.section(this, th("สิทธิ์พิเศษ", "Special access")));
+        LinearLayout specialPanel = PlusUi.panel(this);
+        addSpecial(specialPanel, "ตั้งค่าระบบ", "Modify system settings",
+            "termux-brightness", "termux-brightness", "write_settings", true);
+        addSpecial(specialPanel, "แสดงทับแอปอื่น", "Display over other apps",
+            "termux-toast และกล่องโต้ตอบบางรุ่น", "termux-toast and dialogs on some devices", "overlay", false);
+        addSpecial(specialPanel, "เข้าถึงไฟล์ทั้งหมด", "All files access",
+            "อ่านเขียนไฟล์นอกโฟลเดอร์ home เช่น /sdcard", "Read and write files outside home, such as /sdcard", "all_files", false);
+        addSpecial(specialPanel, "เข้าถึงการแจ้งเตือน", "Notification access",
+            "termux-notification-list", "termux-notification-list", "notification_listener", false);
+        addSpecial(specialPanel, "สถิติการใช้งาน", "Usage access",
+            "คำสั่งที่อ่านสถิติการใช้งานแอป", "Commands that read app usage statistics", "usage", false);
+        addSpecial(specialPanel, "ยกเว้นการประหยัดแบตเตอรี่", "Ignore battery optimizations",
+            "ไม่ให้ Android ปิดเซสชัน Terminal และสคริปต์ Boot", "Keeps Android from killing Terminal sessions and boot scripts", "battery", false);
+        content.addView(specialPanel);
     }
 
-    private void addSpecialCard(String titleTh, String titleEn, String reasonTh, String reasonEn, String key) {
-        LinearLayout card = PlusUi.card(this);
-        card.addView(PlusUi.heading(this, th(titleTh, titleEn)));
-        card.addView(PlusUi.body(this, th(reasonTh, reasonEn), PlusUi.MUTED));
-
+    private void addSpecial(LinearLayout panel, String titleTh, String titleEn, String reasonTh, String reasonEn,
+                            final String key, boolean first) {
+        if (!first) panel.addView(PlusUi.divider(this));
         boolean granted = isSpecialGranted(key);
-        card.addView(PlusUi.badge(this, granted ? th("เปิดแล้ว", "enabled") : th("ยังไม่เปิด", "disabled"),
-            granted ? PlusUi.GREEN : PlusUi.AMBER));
-        if (!granted) {
-            card.addView(PlusUi.gap(this, 6));
-            card.addView(PlusUi.secondaryButton(this, th("เปิดในตั้งค่า", "Open settings"), v -> openSpecial(key)));
-        }
-        content.addView(card);
+        android.view.View.OnClickListener onOpen = null;
+        if (!granted) onOpen = v -> openSpecial(key);
+        PlusUi.StatusRow row = PlusUi.statusRow(this, th(titleTh, titleEn), onOpen);
+        row.set(th(reasonTh, reasonEn) + (granted ? "" : th(" แตะเพื่อเปิดในตั้งค่า", ". Tap to open settings")),
+            granted ? PlusUi.State.OK : PlusUi.State.WARN);
+        panel.addView(row.view);
     }
 
     private boolean isRuntimeGranted(String permission) {
         if (Build.VERSION.SDK_INT < 23) return true;
-        if ("android.permission.POST_NOTIFICATIONS".equals(permission) && Build.VERSION.SDK_INT < 33) return true;
+        if (POST_NOTIFICATIONS.equals(permission) && Build.VERSION.SDK_INT < 33) return true;
         return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
     }
 
@@ -178,17 +161,17 @@ public class PlusPermissionsActivity extends PlusBaseActivity {
                     android.os.Process.myUid(), getPackageName());
                 return mode == AppOpsManager.MODE_ALLOWED;
             }
-            case "notification_listener": {
-                String enabled = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
-                return enabled != null && enabled.contains(getPackageName());
-            }
+            case "notification_listener":
+                // Exact package match; a substring check would also match other com.termux.* apps.
+                return NotificationManagerCompat.getEnabledListenerPackages(this).contains(getPackageName());
             case "battery": {
                 if (Build.VERSION.SDK_INT < 23) return true;
                 PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
                 return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
             }
+            default:
+                return false;
         }
-        return false;
     }
 
     private void openSpecial(String key) {
@@ -228,7 +211,7 @@ public class PlusPermissionsActivity extends PlusBaseActivity {
         } catch (Exception e) {
             new AlertDialog.Builder(this)
                 .setTitle(th("เปิดหน้าตั้งค่าไม่ได้", "Cannot open settings"))
-                .setMessage(e.toString() + "\n\n" + th("เปิดการตั้งค่าของระบบแล้วค้นหาชื่อแอป TermuxPlus",
+                .setMessage(e + "\n\n" + th("เปิดการตั้งค่าของระบบแล้วค้นหาชื่อแอป TermuxPlus",
                     "Open your device settings and search for TermuxPlus"))
                 .setPositiveButton(android.R.string.ok, null)
                 .show();
