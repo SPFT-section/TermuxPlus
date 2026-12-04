@@ -1,8 +1,13 @@
 package com.termux.plus;
 
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+
+import com.termux.shared.termux.TermuxConstants;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -329,5 +334,29 @@ public final class PlusSetup {
         if (bytes < 1024) return bytes + " B";
         if (bytes < 1024 * 1024) return String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0);
         return String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0));
+    }
+
+    /**
+     * Runs {@code command} in a new visible terminal session and opens the terminal.
+     *
+     * <p>Goes straight to the app's own (non exported) {@code TermuxService}. Do not use
+     * {@code RunCommandService} for this: it enforces the {@code allow-external-apps} policy even
+     * for our own calls, so quick actions failed with an error unless the user had edited
+     * {@code termux.properties}.</p>
+     *
+     * @throws RuntimeException if the service could not be started.
+     */
+    public static void runInTerminalSession(Context context, String command, String label) {
+        Intent intent = new Intent(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.ACTION_SERVICE_EXECUTE);
+        intent.setClassName(context, "com.termux.app.TermuxService");
+        intent.setData(new Uri.Builder().scheme("file").path(PREFIX_BIN + "/bash").build());
+        intent.putExtra(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.EXTRA_ARGUMENTS, new String[]{"-c", command});
+        intent.putExtra(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.EXTRA_BACKGROUND, false);
+        intent.putExtra(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.EXTRA_WORKDIR, HOME);
+        intent.putExtra(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.EXTRA_COMMAND_LABEL, label);
+        intent.putExtra(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.EXTRA_SESSION_ACTION,
+            Integer.toString(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_OPEN_ACTIVITY));
+        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent);
+        else context.startService(intent);
     }
 }

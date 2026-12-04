@@ -148,15 +148,7 @@ public class PlusBootActivity extends PlusBaseActivity {
         }
         PlusSetup.ensureBootDir();
         try {
-            Intent intent = new Intent();
-            intent.setClassName(this, "com.termux.app.RunCommandService");
-            intent.setAction(TermuxConstants.TERMUX_APP.RUN_COMMAND_SERVICE.ACTION_RUN_COMMAND);
-            intent.putExtra(TermuxConstants.TERMUX_APP.RUN_COMMAND_SERVICE.EXTRA_COMMAND_PATH,
-                PlusSetup.PREFIX_BIN + "/bash");
-            intent.putExtra(TermuxConstants.TERMUX_APP.RUN_COMMAND_SERVICE.EXTRA_ARGUMENTS,
-                new String[]{"-c", "cd ~/.termux/boot && ls -la"});
-            intent.putExtra(TermuxConstants.TERMUX_APP.RUN_COMMAND_SERVICE.EXTRA_BACKGROUND, false);
-            startService(intent);
+            PlusSetup.runInTerminalSession(this, "cd ~/.termux/boot && ls -la && exec bash", th("โฟลเดอร์ boot", "Boot folder"));
         } catch (Exception e) {
             Toast.makeText(this, e.toString(), Toast.LENGTH_LONG).show();
         }

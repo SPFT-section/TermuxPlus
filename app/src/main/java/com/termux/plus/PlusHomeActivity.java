@@ -192,16 +192,7 @@ public class PlusHomeActivity extends PlusBaseActivity {
             return;
         }
         try {
-            Intent intent = new Intent();
-            intent.setClassName(this, "com.termux.app.RunCommandService");
-            intent.setAction(TermuxConstants.TERMUX_APP.RUN_COMMAND_SERVICE.ACTION_RUN_COMMAND);
-            intent.putExtra(TermuxConstants.TERMUX_APP.RUN_COMMAND_SERVICE.EXTRA_COMMAND_PATH,
-                PlusSetup.PREFIX_BIN + "/bash");
-            intent.putExtra(TermuxConstants.TERMUX_APP.RUN_COMMAND_SERVICE.EXTRA_ARGUMENTS,
-                new String[]{"-c", command});
-            intent.putExtra(TermuxConstants.TERMUX_APP.RUN_COMMAND_SERVICE.EXTRA_BACKGROUND, false);
-            intent.putExtra(TermuxConstants.TERMUX_APP.RUN_COMMAND_SERVICE.EXTRA_COMMAND_LABEL, toast);
-            startService(intent);
+            PlusSetup.runInTerminalSession(this, command, toast);
             Toast.makeText(this, toast, Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
             Toast.makeText(this, th("เปิด Terminal แล้วรันคำสั่งด้วยตัวเอง: ", "Open Terminal and run: ") + command,

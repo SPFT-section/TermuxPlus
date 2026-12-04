@@ -36,7 +36,7 @@
         <!-- Extra keys colors. -->
         <item name="extraKeysButtonTextColor">@color/plus_text</item>
         <item name="extraKeysButtonActiveTextColor">@color/plus_cyan</item>
-        <item name="extraKeysButtonBackgroundColor">@color/plus_key_bg</item>
+        <item name="extraKeysButtonBackgroundColor">@android:color/transparent</item>
         <item name="extraKeysButtonActiveBackgroundColor">@color/plus_key_active_bg</item>
     </style>
 

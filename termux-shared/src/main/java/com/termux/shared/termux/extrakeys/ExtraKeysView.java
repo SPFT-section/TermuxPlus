@@ -413,6 +413,9 @@ public final class ExtraKeysView extends GridLayout {
                 button.setTextColor(mButtonTextColor);
                 button.setAllCaps(mButtonTextAllCaps);
                 pixelize(button);
+                // Resting background must equal what ACTION_UP/ACTION_CANCEL restore, otherwise the
+                // key keeps a different colour after the first press.
+                button.setBackgroundColor(mButtonBackgroundColor);
                 button.setPadding(0, 0, 0, 0);
 
                 button.setOnClickListener(view -> {

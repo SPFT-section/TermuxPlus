@@ -90,3 +90,14 @@ Build verification:
 - The tab hides itself 2.2 s after 100% and after 8 s without updates (Ctrl+C / aborted download).
 - Parser exceptions are swallowed so they can never end the PTY reader thread.
 - Chip padding/margins are now in dp.
+
+## v1.0.3 – Quick actions and extra keys fixes
+
+- Quick actions (Home) and "open boot folder" failed with an error: they went through
+  `RunCommandService`, which enforces `allow-external-apps=true` even for the app's own calls.
+  They now call the app's own non-exported `TermuxService` (`PlusSetup.runInTerminalSession`),
+  so no `termux.properties` edit is needed and the policy is not weakened.
+- Extra keys kept a different colour after the first press: the Pixel theme set the resting key
+  background to `#151B33` while the buttons started transparent, and ACTION_UP restored the
+  theme colour. Resting colour is now transparent in the themes and applied at button creation.
+  (CTRL/ALT/SHIFT/FN still stay highlighted while armed; long-press locks them.)
