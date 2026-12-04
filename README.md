@@ -21,6 +21,7 @@ API Playground และ Boot Manager ที่ใช้งานง่ายข
   - API Playground เรียกคำสั่ง `termux-*` แล้วดูผลลัพธ์ในแอป
   - Boot Manager สร้าง/เปิด-ปิด/ทดสอบ/ลบสคริปต์
   - สลับภาษาไทย/อังกฤษได้ (ตามระบบเป็นค่าเริ่มต้น)
+  - **ส่วนเสริม (Add-ons)**: ติดตั้ง/อัปเดต/ถอน [OpenCode v2](https://github.com/anomalyco/opencode) ได้ในแอปด้วยการกดครั้งเดียว
   - คำสั่งด่วน: อัปเดตแพ็กเกจ, ติดตั้งเครื่องมือพื้นฐาน, ตั้งค่า storage, เปิด SSH
 
 ## ดาวน์โหลด
@@ -48,6 +49,26 @@ signing certificate เดียวกับรุ่นที่ติดตั
 APK ที่ build จาก CI เป็น **debug signing** เหมาะกับการ sideload ไม่เหมาะกับ Play Store
 (และ Play Store ไม่รับ targetSdk 28 + GPLv3 อยู่แล้ว)
 
+## ส่วนเสริม: OpenCode v2
+
+ผู้ช่วยเขียนโค้ดด้วย AI ในเทอร์มินัล เป็น binary แบบ native สำหรับ Android arm64 (ไม่ต้องใช้ PRoot/glibc)
+
+- **ในแอป:** หน้า Home → **ส่วนเสริม** → OpenCode v2 → ติดตั้ง แล้วรันคำสั่ง `opencode`
+- **ใน Terminal:** ใช้คำสั่งจากหน้า Release ของ add-on (tag `addon-opencode-v<รุ่น>`)
+- ต้องใช้ Android 9 ขึ้นไป และมีพื้นที่ว่างประมาณ 450 MB ระหว่างติดตั้ง
+- ตัวติดตั้งตรวจ SHA-256 ของไฟล์ที่ดาวน์โหลดทุกครั้ง ถอนการติดตั้งแล้วข้อมูลแชท/การตั้งค่ายังอยู่
+
+Add-on เผยแพร่เป็น **pre-release** (เพื่อไม่ให้ตัวอัปเดตของแอปสับสนกับรุ่นแอปจริง) สร้างอัตโนมัติด้วย
+`.github/workflows/addon-opencode-v2.yml`: ดึง build จาก
+[murafdev/opencode-termux](https://github.com/murafdev/opencode-termux), ตรวจ SHA-256 และลายเซ็น cosign
+แล้วเผยแพร่ซ้ำแบบไฟล์เดิมทุกไบต์ ดู `addons/opencode-v2/NOTICE.txt` สำหรับลิขสิทธิ์
+
+ออก add-on รุ่นใหม่ (เมื่อ upstream ออกรุ่นใหม่):
+
+```bash
+git tag addon-opencode-v2.4.3 && git push origin addon-opencode-v2.4.3
+```
+
 ## Build เอง
 
 ต้องมี JDK 21, Android SDK 36, NDK 29.0.14206865 และ `dpkg-deb` (สำหรับแพ็กเกจ API)
@@ -73,6 +94,7 @@ api/            Termux:API เดิม แปลงเป็น library module
 boot/           Termux:Boot เดิม แปลงเป็น library module
 termux-shared/  โค้ดร่วมของ Termux (แก้ให้ API ใช้ context ของแอปเอง)
 tools/          สคริปต์ดาวน์โหลด+patch .deb ของ termux-api
+addons/         เทมเพลตตัวติดตั้งของ add-on (ใช้โดย workflow ที่ออก release)
 ```
 
 ### จุดที่แก้จาก upstream

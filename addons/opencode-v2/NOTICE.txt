@@ -1,0 +1,19 @@
+OpenCode v2 add-on for TermuxPlus
+=================================
+
+This add-on re-publishes, unmodified, a third-party Android/aarch64 (Bionic) build of
+OpenCode v2 so that TermuxPlus can install it with one tap.
+
+  OpenCode        https://github.com/anomalyco/opencode        (MIT License)
+  Android build   https://github.com/murafdev/opencode-termux  (fork of Spectra010s/opencode-termux)
+
+The build bundles further open-source components (for example the Bun runtime and the
+OpenTUI renderer); each keeps its own license, see the upstream repositories above and the
+supply-chain-lock.json / transplant-report.json files in the upstream release.
+
+The archive is downloaded from the Android build's own GitHub release, its SHA-256
+checksums and cosign (Sigstore) signatures are verified by this repository's release
+workflow, and it is re-published here byte-for-byte.
+
+TermuxPlus itself is GPLv3 (see LICENSE.md). OpenCode and its components keep their own
+licenses. This add-on is not affiliated with or endorsed by their authors.

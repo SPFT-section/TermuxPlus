@@ -96,6 +96,12 @@
             android:theme="@style/Theme.TermuxPlus" />
 
         <activity
+            android:name=".plus.PlusAddonsActivity"
+            android:exported="false"
+            android:label="@string/application_name"
+            android:theme="@style/Theme.TermuxPlus" />
+
+        <activity
             android:name=".plus.PlusSettingsActivity"
             android:exported="false"
             android:label="@string/application_name"

@@ -1,0 +1,176 @@
+name: addon-opencode-v2
+
+# Publishes the "OpenCode v2" add-on as a GitHub pre-release tagged addon-opencode-v<version>.
+# It is a pre-release on purpose: the in-app updater asks for /releases/latest, which skips
+# pre-releases, so an add-on release can never be mistaken for a TermuxPlus app update.
+#
+#   git tag addon-opencode-v2.4.3 && git push origin addon-opencode-v2.4.3
+# or run the workflow by hand and give the upstream tag (for example v2.4.3).
+
+on:
+  push:
+    tags: [ "addon-opencode-v*" ]
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: "Tag of murafdev/opencode-termux to package (for example v2.4.3)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM_REPO: murafdev/opencode-termux
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: sigstore/cosign-installer@v3
+
+      - name: Resolve versions
+        id: v
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_TAG: ${{ github.event.inputs.upstream_tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = workflow_dispatch ]; then
+            upstream="$INPUT_TAG"
+          else
+            upstream="v${REF_NAME#addon-opencode-v}"
+          fi
+          if ! printf '%s' "$upstream" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Upstream tag must look like v2.4.3, got: $upstream"
+            exit 1
+          fi
+          version="${upstream#v}"
+          echo "upstream=$upstream"                      >> "$GITHUB_OUTPUT"
+          echo "version=$version"                        >> "$GITHUB_OUTPUT"
+          echo "release_tag=addon-opencode-v$version"    >> "$GITHUB_OUTPUT"
+
+      - name: Download and verify the upstream build
+        env:
+          UPSTREAM: ${{ steps.v.outputs.upstream }}
+        run: |
+          set -euo pipefail
+          mkdir -p up dist
+          base="https://github.com/$UPSTREAM_REPO/releases/download/$UPSTREAM"
+          curl -fsSL --retry 3 -o up/SHA256SUMS "$base/SHA256SUMS"
+          curl -fsSL --retry 3 -o up/SHA256SUMS.cosign.bundle "$base/SHA256SUMS.cosign.bundle"
+
+          identity='^https://github\.com/murafdev/opencode-termux/\.github/workflows/publish-native-android\.yml@refs/(heads|tags)/.+$'
+          verify() {
+            cosign verify-blob --bundle "$2" \
+              --certificate-identity-regexp "$identity" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+              --certificate-github-workflow-repository "$UPSTREAM_REPO" "$1"
+          }
+          verify up/SHA256SUMS up/SHA256SUMS.cosign.bundle
+
+          archive=$(awk 'length($1)==64 && $2 ~ /\.tar\.gz$/ { print $2 }' up/SHA256SUMS)
+          [ "$(printf '%s\n' "$archive" | grep -c .)" -eq 1 ] || { echo "::error::Expected exactly one .tar.gz in SHA256SUMS"; exit 1; }
+          binary="${archive%.tar.gz}"
+          sha_archive=$(awk -v n="$archive" '$2==n { print $1 }' up/SHA256SUMS)
+          sha_binary=$(awk -v n="$binary" '$2==n { print $1 }' up/SHA256SUMS)
+          [ -n "$sha_binary" ] || { echo "::error::No checksum for $binary in SHA256SUMS"; exit 1; }
+
+          curl -fsSL --retry 3 -o "dist/$archive" "$base/$archive"
+          curl -fsSL --retry 3 -o "up/$archive.cosign.bundle" "$base/$archive.cosign.bundle"
+          echo "$sha_archive  dist/$archive" | sha256sum -c -
+          verify "dist/$archive" "up/$archive.cosign.bundle"
+          tar -xzf "dist/$archive" -C up "$binary"
+          echo "$sha_binary  up/$binary" | sha256sum -c -
+
+          {
+            echo "ARCHIVE=$archive"
+            echo "BINARY=$binary"
+            echo "SHA_ARCHIVE=$sha_archive"
+            echo "SHA_BINARY=$sha_binary"
+            echo "ARCHIVE_SIZE=$(stat -c %s "dist/$archive")"
+          } >> "$GITHUB_ENV"
+
+      - name: Build installer, manifest and checksums
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          UPSTREAM: ${{ steps.v.outputs.upstream }}
+          RELEASE_TAG: ${{ steps.v.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          base_url="https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG"
+          sed -e "s|@VERSION@|$VERSION|g" \
+              -e "s|@ARCHIVE@|$ARCHIVE|g" \
+              -e "s|@BINARY@|$BINARY|g" \
+              -e "s|@SHA256_ARCHIVE@|$SHA_ARCHIVE|g" \
+              -e "s|@SHA256_BINARY@|$SHA_BINARY|g" \
+              -e "s|@BASE_URL@|$base_url|g" \
+              addons/opencode-v2/install.sh.in > dist/install-opencode-v2.sh
+          sh -n dist/install-opencode-v2.sh
+          cp addons/opencode-v2/NOTICE.txt dist/NOTICE-opencode-v2.txt
+
+          python3 - <<'PY'
+          import json, os
+          e = os.environ
+          manifest = {
+            "id": "opencode-v2",
+            "name": "OpenCode v2",
+            "version": e["VERSION"],
+            "arch": "aarch64",
+            "min_android_api": 28,
+            "archive": e["ARCHIVE"],
+            "archive_size": int(e["ARCHIVE_SIZE"]),
+            "sha256_archive": e["SHA_ARCHIVE"],
+            "binary": e["BINARY"],
+            "sha256_binary": e["SHA_BINARY"],
+            "installer": "install-opencode-v2.sh",
+            "upstream": "https://github.com/%s/releases/tag/%s" % (e["UPSTREAM_REPO"], e["UPSTREAM"]),
+          }
+          with open("dist/addon-opencode-v2.json", "w") as f:
+            json.dump(manifest, f, indent=2); f.write("\n")
+          PY
+
+          # Test the generated installer against the local files (no device needed).
+          TERMUXPLUS_ADDON_BASE_URL="file://$PWD/dist" sh dist/install-opencode-v2.sh --check
+
+          cp up/SHA256SUMS.cosign.bundle dist/upstream-SHA256SUMS.cosign.bundle
+          cp "up/$ARCHIVE.cosign.bundle" "dist/$ARCHIVE.cosign.bundle"
+          (cd dist && sha256sum "$ARCHIVE" install-opencode-v2.sh addon-opencode-v2.json NOTICE-opencode-v2.txt > SHA256SUMS)
+          ls -la dist
+
+          cat > release-notes.md <<NOTES
+          # OpenCode v2 add-on $VERSION
+
+          Add-on for [TermuxPlus](https://github.com/$GITHUB_REPOSITORY): OpenCode v2 as a native Android/aarch64 (Bionic) binary, no PRoot, no glibc.
+
+          **In the app:** Home → **Add-ons** → OpenCode v2 → Install.
+
+          **Or in a terminal:**
+
+          \`\`\`sh
+          curl -fsSL $base_url/install-opencode-v2.sh | sh
+          \`\`\`
+
+          Uninstall: \`curl -fsSL $base_url/install-opencode-v2.sh | sh -s -- --uninstall\` (chats and settings are kept).
+
+          Requires an arm64 device with Android 9+ and about 450 MB of free space while installing.
+
+          ## Provenance
+
+          Re-published byte-for-byte from [$UPSTREAM_REPO $UPSTREAM](https://github.com/$UPSTREAM_REPO/releases/tag/$UPSTREAM). This workflow verified the upstream SHA-256 sums and the cosign (Sigstore) signatures before publishing; the installer re-checks the SHA-256 of the archive and the binary on the device. See \`NOTICE-opencode-v2.txt\` for licenses.
+          NOTES
+
+      - name: Publish add-on pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.v.outputs.release_tag }}
+          target_commitish: ${{ github.sha }}
+          name: "OpenCode v2 add-on ${{ steps.v.outputs.version }}"
+          body_path: release-notes.md
+          prerelease: true
+          make_latest: "false"
+          overwrite_files: true
+          files: |
+            dist/*
