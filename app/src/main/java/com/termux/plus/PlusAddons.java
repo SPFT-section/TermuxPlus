@@ -1,0 +1,201 @@
+package com.termux.plus;
+
+import android.os.Handler;
+import android.os.Looper;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * TermuxPlus add-ons. An add-on is published as a GitHub pre-release of this repository
+ * (tag {@code addon-opencode-v<version>}) that carries a pinned, checksum-verifying installer
+ * script. Pre-releases are skipped by {@code /releases/latest}, so they never interfere with
+ * {@link PlusUpdater}.
+ *
+ * <p>Installing runs the release's installer in a visible Termux session, so progress and
+ * errors are shown in the terminal.</p>
+ */
+public final class PlusAddons {
+
+    public static final String RELEASES_PAGE = "https://github.com/SPFT-section/TermuxPlus/releases";
+    private static final String RELEASES_API =
+        "https://api.github.com/repos/SPFT-section/TermuxPlus/releases?per_page=30";
+    private static final String DOWNLOAD_PREFIX =
+        "https://github.com/SPFT-section/TermuxPlus/releases/download/";
+
+    private static final String TAG_PREFIX = "addon-opencode-v";
+    private static final String INSTALLER_ASSET = "install-opencode-v2.sh";
+
+    public static final String OPENCODE_BINARY = PlusSetup.PREFIX_BIN + "/opencode";
+    public static final String OPENCODE_MARKER =
+        PlusSetup.PREFIX + "/etc/termuxplus/addons/opencode-v2.version";
+
+    /** Value of {@link #installedVersion()} when opencode exists but was not installed by the add-on. */
+    public static final String UNKNOWN_VERSION = "?";
+
+    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "TermuxPlusAddons");
+        t.setDaemon(true);
+        return t;
+    });
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    private PlusAddons() {
+    }
+
+    /** Latest published OpenCode v2 add-on release. */
+    public static final class Release {
+        public final String version;
+        public final String installerUrl;
+        public final String pageUrl;
+        public final long archiveSize;
+
+        Release(String version, String installerUrl, String pageUrl, long archiveSize) {
+            this.version = version;
+            this.installerUrl = installerUrl;
+            this.pageUrl = pageUrl;
+            this.archiveSize = archiveSize;
+        }
+    }
+
+    /** Delivered on the main thread: exactly one of {@code release} / {@code error} is non-null. */
+    public interface Callback {
+        void onResult(Release release, String error);
+    }
+
+    // ------------------------------------------------------------------------------------
+    // Installed state
+    // ------------------------------------------------------------------------------------
+
+    /** The add-on version that is installed, {@link #UNKNOWN_VERSION}, or null when not installed. */
+    public static String installedVersion() {
+        File binary = new File(OPENCODE_BINARY);
+        if (!binary.isFile()) return null;
+        File marker = new File(OPENCODE_MARKER);
+        if (marker.isFile() && marker.length() < 64) {
+            try (InputStream in = new java.io.FileInputStream(marker)) {
+                String value = new String(readAll(in), StandardCharsets.UTF_8).trim();
+                if (!value.isEmpty()) return value;
+            } catch (IOException ignored) {
+            }
+        }
+        return UNKNOWN_VERSION;
+    }
+
+    // ------------------------------------------------------------------------------------
+    // Commands (run in a visible Termux session)
+    // ------------------------------------------------------------------------------------
+
+    public static String installCommand(Release release) {
+        return "curl -fsSL '" + release.installerUrl + "' | sh";
+    }
+
+    public static String uninstallCommand() {
+        return "rm -f '" + OPENCODE_BINARY + "' '" + OPENCODE_MARKER + "'"
+            + " && echo 'OpenCode v2 removed. Chats and settings were kept.'";
+    }
+
+    // ------------------------------------------------------------------------------------
+    // Latest release lookup
+    // ------------------------------------------------------------------------------------
+
+    public static void fetchLatest(final Callback callback) {
+        EXECUTOR.execute(() -> {
+            Release release = null;
+            String error = null;
+            try {
+                release = findLatest(fetchReleases());
+                if (release == null) {
+                    error = "ยังไม่มีรุ่นของ add-on นี้ใน GitHub Releases / No release of this add-on has been published yet";
+                }
+            } catch (Exception e) {
+                error = describe(e);
+            }
+            final Release r = release;
+            final String err = error;
+            MAIN.post(() -> callback.onResult(r, err));
+        });
+    }
+
+    private static Release findLatest(JSONArray releases) {
+        Release best = null;
+        for (int i = 0; i < releases.length(); i++) {
+            JSONObject item = releases.optJSONObject(i);
+            if (item == null || item.optBoolean("draft", false)) continue;
+            String tag = item.optString("tag_name", "");
+            if (!tag.startsWith(TAG_PREFIX)) continue;
+            String version = tag.substring(TAG_PREFIX.length());
+            if (version.isEmpty() || best != null && !PlusUpdater.isNewer(version, best.version)) continue;
+
+            String installerUrl = null;
+            long archiveSize = 0;
+            JSONArray assets = item.optJSONArray("assets");
+            if (assets != null) {
+                for (int j = 0; j < assets.length(); j++) {
+                    JSONObject asset = assets.optJSONObject(j);
+                    if (asset == null) continue;
+                    String name = asset.optString("name", "");
+                    if (INSTALLER_ASSET.equals(name)) {
+                        installerUrl = asset.optString("browser_download_url", "");
+                    } else if (name.endsWith(".tar.gz")) {
+                        archiveSize = asset.optLong("size", 0);
+                    }
+                }
+            }
+            // The URL ends up inside a shell command: accept only our own release downloads.
+            if (installerUrl == null || !installerUrl.startsWith(DOWNLOAD_PREFIX)
+                || installerUrl.indexOf('\'') >= 0 || installerUrl.indexOf(' ') >= 0) {
+                continue;
+            }
+            String page = item.optString("html_url", RELEASES_PAGE);
+            best = new Release(version, installerUrl, page, archiveSize);
+        }
+        return best;
+    }
+
+    private static JSONArray fetchReleases() throws Exception {
+        HttpURLConnection api = (HttpURLConnection) new URL(RELEASES_API).openConnection();
+        try {
+            api.setConnectTimeout(15000);
+            api.setReadTimeout(20000);
+            api.setRequestProperty("Accept", "application/vnd.github+json");
+            api.setRequestProperty("User-Agent", "TermuxPlus-Addons");
+            int code = api.getResponseCode();
+            if (code == 403 || code == 429) {
+                throw new IOException("GitHub จำกัดจำนวนคำขอ ลองใหม่ภายหลัง / GitHub rate limit reached, try again later");
+            }
+            if (code != HttpURLConnection.HTTP_OK) throw new IOException("HTTP " + code);
+            try (InputStream in = api.getInputStream()) {
+                return new JSONArray(new String(readAll(in), StandardCharsets.UTF_8));
+            }
+        } finally {
+            api.disconnect();
+        }
+    }
+
+    private static String describe(Exception e) {
+        if (e instanceof java.net.UnknownHostException || e instanceof java.net.SocketTimeoutException
+            || e instanceof java.net.ConnectException) {
+            return "เชื่อมต่ออินเทอร์เน็ตไม่ได้ / No internet connection";
+        }
+        return e.getMessage() == null ? e.toString() : e.getMessage();
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] b = new byte[8192];
+        int n;
+        while ((n = in.read(b)) != -1) out.write(b, 0, n);
+        return out.toByteArray();
+    }
+}
