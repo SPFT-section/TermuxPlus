@@ -111,15 +111,20 @@ public final class PlusAddons {
 
     private static final String HIGHLIGHT_MARKER = "termuxplus-highlight";
 
-    /** True when TermuxPlus' highlighting block is present in ~/.nanorc. */
-    public static boolean isHighlightEnabled() {
-        File rc = new File(PlusSetup.HOME + "/.nanorc");
-        if (!rc.isFile() || rc.length() > 256 * 1024) return false;
-        try (InputStream in = new java.io.FileInputStream(rc)) {
-            return new String(readAll(in), StandardCharsets.UTF_8).contains(HIGHLIGHT_MARKER);
+    /** True when the file is small and contains {@code marker}. */
+    private static boolean fileContains(String path, String marker) {
+        File file = new File(path);
+        if (!file.isFile() || file.length() > 256 * 1024) return false;
+        try (InputStream in = new java.io.FileInputStream(file)) {
+            return new String(readAll(in), StandardCharsets.UTF_8).contains(marker);
         } catch (IOException e) {
             return false;
         }
+    }
+
+    /** True when TermuxPlus' highlighting block is present in ~/.nanorc. */
+    public static boolean isHighlightEnabled() {
+        return fileContains(PlusSetup.HOME + "/.nanorc", HIGHLIGHT_MARKER);
     }
 
     /**
@@ -147,6 +152,88 @@ public final class PlusAddons {
     public static String highlightDisableCommand() {
         return "for f in ~/.nanorc ~/.vimrc; do [ -f \"$f\" ] && sed -i '/" + HIGHLIGHT_MARKER + " begin/,/"
             + HIGHLIGHT_MARKER + " end/d' \"$f\"; done; echo 'Code highlighting is off.'";
+    }
+
+    // ------------------------------------------------------------------------------------
+    // Auto-complete and suggestions (vim popup + shell completion/history search)
+    // ------------------------------------------------------------------------------------
+
+    private static final String COMPLETE_MARKER = "termuxplus-complete";
+
+    /** True when TermuxPlus' completion block is present in ~/.vimrc. */
+    public static boolean isCompleteEnabled() {
+        return fileContains(PlusSetup.HOME + "/.vimrc", COMPLETE_MARKER);
+    }
+
+    private static final String[] VIM_COMPLETE = {
+            "\" termuxplus-complete begin",
+            "set completeopt=menuone,noinsert,noselect",
+            "set shortmess+=c",
+            "set complete=.,w,b,u",
+            "set pumheight=10",
+            "filetype plugin on",
+            "autocmd FileType * if &omnifunc == '' | setlocal omnifunc=syntaxcomplete#Complete | endif",
+            "let g:termuxplus_skip = 0",
+            "autocmd CompleteDone * let g:termuxplus_skip = 1",
+            "function! TermuxPlusAutoComplete() abort",
+            "  if g:termuxplus_skip",
+            "    let g:termuxplus_skip = 0",
+            "    return",
+            "  endif",
+            "  if pumvisible()",
+            "    return",
+            "  endif",
+            "  if strpart(getline('.'), 0, col('.') - 1) =~ '\\k\\k$'",
+            "    call feedkeys(nr2char(14), 'n')",
+            "  endif",
+            "endfunction",
+            "autocmd TextChangedI * call TermuxPlusAutoComplete()",
+            "inoremap <expr> <Tab> pumvisible() ? nr2char(14) : nr2char(9)",
+            "inoremap <expr> <S-Tab> pumvisible() ? nr2char(16) : nr2char(9)",
+            "inoremap <expr> <CR> pumvisible() ? (complete_info(['selected']).selected >= 0 ? nr2char(25) : nr2char(5) . nr2char(13)) : nr2char(13)",
+            "\" termuxplus-complete end"
+    };
+
+    private static final String[] INPUTRC_COMPLETE = {
+            "# termuxplus-complete begin",
+            "set completion-ignore-case on",
+            "set show-all-if-ambiguous on",
+            "set colored-stats on",
+            "\"\\e[A\": history-search-backward",
+            "\"\\e[B\": history-search-forward",
+            "# termuxplus-complete end"
+    };
+
+    private static String heredocAppend(String file, String[] lines) {
+        return "cat >> " + file + " <<'TPEOF'\n" + String.join("\n", lines) + "\nTPEOF";
+    }
+
+    /**
+     * vim: popup suggestions while typing (Tab/Shift+Tab to pick, Enter to accept, language
+     * keywords with Ctrl+X Ctrl+O). Shell: bash-completion, case-insensitive Tab completion and
+     * Up/Down searching the history by what is already typed. Idempotent; only touches its own
+     * marked block.
+     */
+    public static String completeEnableCommand() {
+        return String.join("\n",
+            "P='" + PlusSetup.PREFIX + "'",
+            "pkg install -y vim bash-completion || exit 1",
+            "touch ~/.vimrc",
+            "if ! grep -q " + COMPLETE_MARKER + " ~/.vimrc; then",
+            heredocAppend("~/.vimrc", VIM_COMPLETE),
+            "fi",
+            "if [ ! -f ~/.inputrc ] && [ -f \"$P/etc/inputrc\" ]; then echo \"\\$include $P/etc/inputrc\" > ~/.inputrc; fi",
+            "touch ~/.inputrc",
+            "if ! grep -q " + COMPLETE_MARKER + " ~/.inputrc; then",
+            heredocAppend("~/.inputrc", INPUTRC_COMPLETE),
+            "fi",
+            "echo 'Auto-complete is on. Open a new terminal session (or run: exec bash) for the shell part.'");
+    }
+
+    /** Removes only the marked blocks; the rest of the user's config stays. */
+    public static String completeDisableCommand() {
+        return "for f in ~/.vimrc ~/.inputrc; do [ -f \"$f\" ] && sed -i '/" + COMPLETE_MARKER + " begin/,/"
+            + COMPLETE_MARKER + " end/d' \"$f\"; done; echo 'Auto-complete is off.'";
     }
 
     // ------------------------------------------------------------------------------------

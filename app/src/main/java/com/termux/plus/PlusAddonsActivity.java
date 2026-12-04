@@ -23,6 +23,9 @@ public class PlusAddonsActivity extends PlusBaseActivity {
     private TextView highlightStatus;
     private Button highlightEnable;
     private Button highlightDisable;
+    private TextView completeStatus;
+    private Button completeEnable;
+    private Button completeDisable;
 
     private PlusAddons.Release latest;
     private boolean loading;
@@ -100,6 +103,29 @@ public class PlusAddonsActivity extends PlusBaseActivity {
         hl.addView(highlightDisable);
         root.addView(hl);
 
+        // ------------------------------------------------------------------ auto-complete
+        root.addView(PlusUi.gap(this, 8));
+        LinearLayout ac = PlusUi.card(this);
+        ac.addView(PlusUi.heading(this, th("เติมโค้ดอัตโนมัติและแนะนำโค้ด", "Auto-complete & suggestions")));
+        ac.addView(PlusUi.body(this, th(
+            "vim: มีรายการแนะนำเด้งขึ้นขณะพิมพ์ (Tab/Shift+Tab เลือก, Enter ยอมรับ, Ctrl+X แล้ว Ctrl+O ดูคำสงวนของภาษา) "
+                + "เชลล์: กด Tab เติมคำสั่ง/ตัวเลือก ไม่สนตัวพิมพ์เล็กใหญ่ และพิมพ์ต้นคำสั่งแล้วกดลูกศรขึ้น/ลงเพื่อค้นประวัติ "
+                + "(nano ไม่มีระบบเติมอัตโนมัติในตัว)",
+            "vim: suggestions pop up as you type (Tab/Shift+Tab to pick, Enter to accept, Ctrl+X then Ctrl+O for the "
+                + "language's keywords). Shell: Tab completes commands/options case-insensitively, and Up/Down search "
+                + "the history by what you typed. (nano has no built-in auto-complete.)"), PlusUi.MUTED));
+        completeStatus = PlusUi.body(this, "", PlusUi.MUTED);
+        ac.addView(completeStatus);
+        ac.addView(PlusUi.gap(this, 8));
+        completeEnable = PlusUi.button(this, com.termux.R.drawable.ic_px_bolt, "",
+            v -> runInTerminal(PlusAddons.completeEnableCommand(), th("กำลังเปิดเติมโค้ดอัตโนมัติ", "Enabling auto-complete")));
+        completeDisable = PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_folder,
+            th("ปิดเติมโค้ดอัตโนมัติ", "Turn off auto-complete"),
+            v -> runInTerminal(PlusAddons.completeDisableCommand(), th("กำลังปิดเติมโค้ดอัตโนมัติ", "Disabling auto-complete")));
+        ac.addView(completeEnable);
+        ac.addView(completeDisable);
+        root.addView(ac);
+
         renderState();
         loadLatest();
     }
@@ -176,6 +202,13 @@ public class PlusAddonsActivity extends PlusBaseActivity {
         highlightEnable.setText(highlight ? th("ตั้งค่าใหม่ / ติดตั้งซ้ำ", "Re-apply / reinstall")
             : th("เปิดไฮไลต์โค้ด", "Turn on highlighting"));
         highlightDisable.setEnabled(highlight);
+
+        boolean complete = PlusAddons.isCompleteEnabled();
+        completeStatus.setText(complete ? th("สถานะ: เปิดอยู่", "Status: on") : th("สถานะ: ปิดอยู่", "Status: off"));
+        completeStatus.setTextColor(complete ? PlusUi.GREEN : PlusUi.MUTED);
+        completeEnable.setText(complete ? th("ตั้งค่าใหม่ / ติดตั้งซ้ำ", "Re-apply / reinstall")
+            : th("เปิดเติมโค้ดอัตโนมัติ", "Turn on auto-complete"));
+        completeDisable.setEnabled(complete);
 
         boolean present = installed != null;
         openButton.setEnabled(present);
