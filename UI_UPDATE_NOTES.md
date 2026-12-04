@@ -101,3 +101,9 @@ Build verification:
   background to `#151B33` while the buttons started transparent, and ACTION_UP restored the
   theme colour. Resting colour is now transparent in the themes and applied at button creation.
   (CTRL/ALT/SHIFT/FN still stay highlighted while armed; long-press locks them.)
+
+## v1.0.4
+
+- Release of the download tab rework, quick-action fix and extra-key colour fix.
+  The in-app updater reads the latest GitHub Release, so these only reach installed apps once a
+  release tagged `v*` exists (v1.0.3 was never tagged; versionCode 123 / versionName 1.0.4).
