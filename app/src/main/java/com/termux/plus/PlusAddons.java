@@ -106,6 +106,50 @@ public final class PlusAddons {
     }
 
     // ------------------------------------------------------------------------------------
+    // Code highlighting (nano + vim)
+    // ------------------------------------------------------------------------------------
+
+    private static final String HIGHLIGHT_MARKER = "termuxplus-highlight";
+
+    /** True when TermuxPlus' highlighting block is present in ~/.nanorc. */
+    public static boolean isHighlightEnabled() {
+        File rc = new File(PlusSetup.HOME + "/.nanorc");
+        if (!rc.isFile() || rc.length() > 256 * 1024) return false;
+        try (InputStream in = new java.io.FileInputStream(rc)) {
+            return new String(readAll(in), StandardCharsets.UTF_8).contains(HIGHLIGHT_MARKER);
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Installs nano + vim and adds a marked block to ~/.nanorc and ~/.vimrc. Idempotent, and it
+     * never touches lines outside its own block.
+     */
+    public static String highlightEnableCommand() {
+        return String.join("\n",
+            "P='" + PlusSetup.PREFIX + "'",
+            "pkg install -y nano vim || exit 1",
+            "touch ~/.nanorc ~/.vimrc",
+            "if ! grep -q " + HIGHLIGHT_MARKER + " ~/.nanorc; then",
+            "  { echo; echo '# " + HIGHLIGHT_MARKER + " begin'",
+            "    grep -qs '^[[:space:]]*include.*share/nano' \"$P/etc/nanorc\" || echo \"include \\\"$P/share/nano/*.nanorc\\\"\"",
+            "    echo '# " + HIGHLIGHT_MARKER + " end'; } >> ~/.nanorc",
+            "fi",
+            "if ! grep -q " + HIGHLIGHT_MARKER + " ~/.vimrc; then",
+            "  printf '\\n\" " + HIGHLIGHT_MARKER + " begin\\nsyntax on\\nset background=dark\\nfiletype plugin indent on\\n\" "
+                + HIGHLIGHT_MARKER + " end\\n' >> ~/.vimrc",
+            "fi",
+            "echo 'Code highlighting is on for nano and vim.'");
+    }
+
+    /** Removes only the marked blocks; the rest of the user's config stays. */
+    public static String highlightDisableCommand() {
+        return "for f in ~/.nanorc ~/.vimrc; do [ -f \"$f\" ] && sed -i '/" + HIGHLIGHT_MARKER + " begin/,/"
+            + HIGHLIGHT_MARKER + " end/d' \"$f\"; done; echo 'Code highlighting is off.'";
+    }
+
+    // ------------------------------------------------------------------------------------
     // Latest release lookup
     // ------------------------------------------------------------------------------------
 

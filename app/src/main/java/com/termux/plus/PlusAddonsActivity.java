@@ -20,6 +20,9 @@ public class PlusAddonsActivity extends PlusBaseActivity {
     private Button openButton;
     private Button removeButton;
     private Button notesButton;
+    private TextView highlightStatus;
+    private Button highlightEnable;
+    private Button highlightDisable;
 
     private PlusAddons.Release latest;
     private boolean loading;
@@ -75,6 +78,27 @@ public class PlusAddonsActivity extends PlusBaseActivity {
             "OpenCode ใช้พื้นที่ประมาณ 200 MB และต้องใช้ Android 9 ขึ้นไป ข้อมูลแชทและการตั้งค่าจะไม่ถูกลบเมื่อถอนการติดตั้ง",
             "OpenCode needs about 200 MB and Android 9 or newer. Chats and settings are kept when you uninstall."),
             PlusUi.MUTED));
+
+        // ------------------------------------------------------------------ code highlighting
+        root.addView(PlusUi.gap(this, 8));
+        LinearLayout hl = PlusUi.card(this);
+        hl.addView(PlusUi.heading(this, th("ไฮไลต์โค้ด (nano / vim)", "Code highlighting (nano / vim)")));
+        hl.addView(PlusUi.body(this, th(
+            "เปิดสีโค้ดใน nano และ vim ติดตั้งสองโปรแกรมนี้ให้ และเพิ่มค่าลง ~/.nanorc กับ ~/.vimrc "
+                + "เฉพาะบล็อกของ TermuxPlus ปิดแล้วค่าเดิมของคุณยังอยู่",
+            "Turns on syntax colors in nano and vim. Installs both editors and adds a marked block to "
+                + "~/.nanorc and ~/.vimrc only. Turning it off keeps the rest of your config."), PlusUi.MUTED));
+        highlightStatus = PlusUi.body(this, "", PlusUi.MUTED);
+        hl.addView(highlightStatus);
+        hl.addView(PlusUi.gap(this, 8));
+        highlightEnable = PlusUi.button(this, com.termux.R.drawable.ic_px_sparkle, "",
+            v -> runInTerminal(PlusAddons.highlightEnableCommand(), th("กำลังเปิดไฮไลต์โค้ด", "Enabling code highlighting")));
+        highlightDisable = PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_folder,
+            th("ปิดไฮไลต์โค้ด", "Turn off highlighting"),
+            v -> runInTerminal(PlusAddons.highlightDisableCommand(), th("กำลังปิดไฮไลต์โค้ด", "Disabling code highlighting")));
+        hl.addView(highlightEnable);
+        hl.addView(highlightDisable);
+        root.addView(hl);
 
         renderState();
         loadLatest();
@@ -145,6 +169,13 @@ public class PlusAddonsActivity extends PlusBaseActivity {
         }
         installButton.setText(label);
         installButton.setEnabled(!loading);
+
+        boolean highlight = PlusAddons.isHighlightEnabled();
+        highlightStatus.setText(highlight ? th("สถานะ: เปิดอยู่", "Status: on") : th("สถานะ: ปิดอยู่", "Status: off"));
+        highlightStatus.setTextColor(highlight ? PlusUi.GREEN : PlusUi.MUTED);
+        highlightEnable.setText(highlight ? th("ตั้งค่าใหม่ / ติดตั้งซ้ำ", "Re-apply / reinstall")
+            : th("เปิดไฮไลต์โค้ด", "Turn on highlighting"));
+        highlightDisable.setEnabled(highlight);
 
         boolean present = installed != null;
         openButton.setEnabled(present);
