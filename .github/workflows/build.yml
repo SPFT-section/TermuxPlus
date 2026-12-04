@@ -37,7 +37,15 @@ jobs:
         run: tools/patch-termux-api-deb.sh
 
       - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          if ! ./gradlew :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log; then
+            # Surface the real compiler/Gradle error as an annotation so it is visible without
+            # downloading the raw log.
+            msg=$(grep -E "error:|error: |What went wrong|Execution failed|AAPT|Resource|cannot find symbol|symbol:|location:" -A2 build.log | head -40 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=Gradle build failed::${msg}"
+            exit 1
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
