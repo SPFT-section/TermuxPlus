@@ -126,30 +126,40 @@ public final class PlusUpdater {
     }
 
     private static void install(Context context, File apk, Listener listener) {
+        PackageInstaller.Session session = null;
         try {
             PackageInstaller installer = context.getPackageManager().getPackageInstaller();
             PackageInstaller.SessionParams params =
                 new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
             params.setAppPackageName(context.getPackageName());
             int id = installer.createSession(params);
-            try (PackageInstaller.Session session = installer.openSession(id);
-                 InputStream in = new FileInputStream(apk);
+            session = installer.openSession(id);
+
+            // The write stream must be closed BEFORE commit(); committing while it is still open
+            // fails with "Files still open".
+            try (InputStream in = new FileInputStream(apk);
                  java.io.OutputStream out = session.openWrite("termuxplus.apk", 0, apk.length())) {
                 byte[] buffer = new byte[64 * 1024];
                 int n;
                 while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
                 session.fsync(out);
-                Intent callback = new Intent(context, PlusInstallResultReceiver.class);
-                callback.setAction(context.getPackageName() + ".UPDATE_RESULT");
-                PendingIntent pending = PendingIntent.getBroadcast(context, id, callback,
-                    PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
-                session.commit(pending.getIntentSender());
             }
+
+            Intent callback = new Intent(context, PlusInstallResultReceiver.class);
+            callback.setAction(context.getPackageName() + ".UPDATE_RESULT");
+            PendingIntent pending = PendingIntent.getBroadcast(context, id, callback,
+                PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
+            session.commit(pending.getIntentSender());
+            session.close();
+            session = null;
             apk.delete();
             listener.onReadyToInstall();
         } catch (Exception e) {
-            listener.onError("ติดตั้งอัปเดตไม่ได้: " + e.getMessage()
-                + " (ตรวจสอบว่าลายเซ็น APK ตรงกับแอปที่ติดตั้งอยู่)");
+            if (session != null) {
+                try { session.abandon(); } catch (Exception ignored) { }
+                try { session.close(); } catch (Exception ignored) { }
+            }
+            listener.onError("ติดตั้งอัปเดตไม่ได้: " + (e.getMessage() == null ? e.toString() : e.getMessage()));
         }
     }
 

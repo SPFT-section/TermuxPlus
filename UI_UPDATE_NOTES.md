@@ -107,3 +107,11 @@ Build verification:
 - Release of the download tab rework, quick-action fix and extra-key colour fix.
   The in-app updater reads the latest GitHub Release, so these only reach installed apps once a
   release tagged `v*` exists (v1.0.3 was never tagged; versionCode 123 / versionName 1.0.4).
+
+## v1.0.5
+
+- In-app updater: installing failed with "Files still open" because `session.commit()` ran while
+  the session write stream was still open. The stream is now closed first, failed sessions are
+  abandoned, and the error shows the real cause instead of always blaming the APK signature.
+  Because the broken installer is inside v1.0.4, v1.0.4 must be updated to v1.0.5 by installing
+  the APK manually once; later updates work in-app.
