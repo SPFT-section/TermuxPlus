@@ -211,6 +211,37 @@ public final class PlusSetup {
         return -1;
     }
 
+    /** Snapshot of the setup state; computed off the main thread (reads up to 8 MB of files). */
+    public static final class Status {
+        public final boolean bootstrap;
+        public final boolean apiInstalled;
+        public final boolean apiPatched;
+        public final int bootScripts;
+
+        Status(boolean bootstrap, boolean apiInstalled, boolean apiPatched, int bootScripts) {
+            this.bootstrap = bootstrap;
+            this.apiInstalled = apiInstalled;
+            this.apiPatched = apiPatched;
+            this.bootScripts = bootScripts;
+        }
+    }
+
+    public interface StatusCallback {
+        void onStatus(Status status);
+    }
+
+    /** Collects the setup state on the background executor and reports it on the main thread. */
+    public static void loadStatus(final StatusCallback callback) {
+        EXECUTOR.execute(() -> {
+            final boolean bootstrap = isBootstrapInstalled();
+            final boolean installed = bootstrap && isApiPackageInstalled();
+            final boolean patched = bootstrap && isApiPackagePatched();
+            final int scripts = listBootScripts().size();
+            final Status status = new Status(bootstrap, installed, patched, scripts);
+            MAIN.post(() -> callback.onStatus(status));
+        });
+    }
+
     /**
      * Installs (or repairs) the bundled, receiver-patched Termux:API shell package.
      * Runs in the background and reports back on the main thread.
@@ -256,7 +287,12 @@ public final class PlusSetup {
         });
     }
 
+    private static final java.util.concurrent.atomic.AtomicBoolean APT_HOLD_DONE =
+        new java.util.concurrent.atomic.AtomicBoolean(false);
+
     private static void configureAptHold() {
+        // Spawning apt-mark on every screen resume was slow; once per process is enough.
+        if (!APT_HOLD_DONE.compareAndSet(false, true)) return;
         try {
             File prefDir = new File(PREFIX + "/etc/apt/preferences.d");
             if (prefDir.isDirectory() || prefDir.mkdirs()) {

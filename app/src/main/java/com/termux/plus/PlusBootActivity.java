@@ -94,6 +94,10 @@ public class PlusBootActivity extends PlusBaseActivity {
         toggle.setChecked(script.canExecute());
         toggle.setOnCheckedChangeListener((buttonView, isChecked) -> {
             PlusSetup.setExecutable(script, isChecked);
+            if (script.canExecute() != isChecked) {
+                Toast.makeText(this, th("เปลี่ยนสิทธิ์ไฟล์ไม่สำเร็จ", "Could not change the file permission"),
+                    Toast.LENGTH_SHORT).show();
+            }
             rebuildList();
         });
         card.addView(toggle);
@@ -120,11 +124,15 @@ public class PlusBootActivity extends PlusBaseActivity {
             String output = result.combinedOutput();
             if (output.isEmpty()) output = th("(ไม่มีผลลัพธ์) exit code ", "(no output) exit code ") + result.exitCode;
             final String text = output;
-            runOnUiThread(() -> new AlertDialog.Builder(this)
-                .setTitle(script.getName())
-                .setMessage(text)
-                .setPositiveButton(android.R.string.ok, null)
-                .show());
+            runOnUiThread(() -> {
+                // The activity may have been closed while the script ran.
+                if (isFinishing() || isDestroyed()) return;
+                new AlertDialog.Builder(this)
+                    .setTitle(script.getName())
+                    .setMessage(text)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            });
         }, "TermuxPlusBootTest").start();
     }
 
@@ -133,8 +141,9 @@ public class PlusBootActivity extends PlusBaseActivity {
             .setTitle(th("ลบสคริปต์?", "Delete script?"))
             .setMessage(script.getName())
             .setPositiveButton(th("ลบ", "Delete"), (d, w) -> {
-                //noinspection ResultOfMethodCallIgnored
-                script.delete();
+                if (!script.delete()) {
+                    Toast.makeText(this, th("ลบไฟล์ไม่สำเร็จ", "Could not delete the file"), Toast.LENGTH_SHORT).show();
+                }
                 rebuildList();
             })
             .setNegativeButton(android.R.string.cancel, null)

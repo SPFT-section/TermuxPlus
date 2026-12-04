@@ -3,7 +3,10 @@ package com.termux.plus;
 import android.app.AlertDialog;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -61,15 +64,57 @@ public class PlusApiActivity extends PlusBaseActivity {
                 + "Tap a command to run it and see the result in-app."), PlusUi.MUTED));
         root.addView(PlusUi.gap(this, 8));
 
+        final EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setHint(th("ค้นหาคำสั่ง เช่น battery, sms, camera", "Search commands, e.g. battery, sms, camera"));
+        search.setHintTextColor(PlusUi.MUTED);
+        search.setTextColor(PlusUi.TEXT);
+        search.setTypeface(Typeface.MONOSPACE);
+        search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        root.addView(search);
+
+        listContainer = new LinearLayout(this);
+        listContainer.setOrientation(LinearLayout.VERTICAL);
+        root.addView(listContainer);
+        renderList("");
+
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(Editable s) { renderList(s.toString()); }
+        });
+    }
+
+    private LinearLayout listContainer;
+
+    private boolean matches(ApiItem item, String query) {
+        if (query.isEmpty()) return true;
+        String q = query.toLowerCase(java.util.Locale.ROOT);
+        return item.command.toLowerCase(java.util.Locale.ROOT).contains(q)
+            || item.titleTh.toLowerCase(java.util.Locale.ROOT).contains(q)
+            || item.titleEn.toLowerCase(java.util.Locale.ROOT).contains(q)
+            || item.descTh.toLowerCase(java.util.Locale.ROOT).contains(q)
+            || item.descEn.toLowerCase(java.util.Locale.ROOT).contains(q);
+    }
+
+    private void renderList(String query) {
+        listContainer.removeAllViews();
         String lastCategory = null;
+        int shown = 0;
         for (ApiItem item : items) {
+            if (!matches(item, query.trim())) continue;
             String category = th(item.categoryTh, item.categoryEn);
             if (!category.equals(lastCategory)) {
-                root.addView(PlusUi.gap(this, 6));
-                root.addView(PlusUi.heading(this, category));
+                listContainer.addView(PlusUi.gap(this, 6));
+                listContainer.addView(PlusUi.heading(this, category));
                 lastCategory = category;
             }
-            root.addView(buildItemCard(item));
+            listContainer.addView(buildItemCard(item));
+            shown++;
+        }
+        if (shown == 0) {
+            listContainer.addView(PlusUi.gap(this, 12));
+            listContainer.addView(PlusUi.body(this, th("ไม่พบคำสั่งที่ตรงกัน", "No matching commands"), PlusUi.MUTED));
         }
     }
 
@@ -126,6 +171,8 @@ public class PlusApiActivity extends PlusBaseActivity {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
                 String command = input.getText().toString().trim();
                 if (command.isEmpty()) return;
+                final View runButton = v;
+                runButton.setEnabled(false);
                 output.setText(th("กำลังรัน...", "Running..."));
                 new Thread(() -> {
                     PlusSetup.CommandResult result = PlusSetup.runCommand(45,
@@ -133,7 +180,10 @@ public class PlusApiActivity extends PlusBaseActivity {
                     String text = result.combinedOutput();
                     if (text.isEmpty()) text = th("(ไม่มีผลลัพธ์) exit code ", "(no output) exit code ") + result.exitCode;
                     final String finalText = text;
-                    runOnUiThread(() -> output.setText(finalText));
+                    runOnUiThread(() -> {
+                        output.setText(finalText);
+                        runButton.setEnabled(true);
+                    });
                 }, "TermuxPlusApiRun").start();
             });
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {

@@ -115,3 +115,30 @@ Build verification:
   abandoned, and the error shows the real cause instead of always blaming the APK signature.
   Because the broken installer is inside v1.0.4, v1.0.4 must be updated to v1.0.5 by installing
   the APK manually once; later updates work in-app.
+
+## v1.0.6 – Bug fixes and easier UI
+
+Fixes
+- Updater: the "Check for updates" button stayed disabled forever when already on the latest
+  version. Every run now ends in exactly one of up-to-date / error / ready callbacks.
+- Updater: APK copy into the PackageInstaller session ran on the main thread (ANR risk); it now
+  runs in the background. Added HTTP status checks, GitHub rate-limit and offline messages,
+  truncated-download detection (size mismatch) and stale update-file cleanup.
+- Updater: versions like `v1.0.6-rc1` are now compared correctly; install failures
+  (signature mismatch, storage, cancelled) show a clear message and never touch user data.
+- Home: status checks read up to 8 MB of files on the main thread on every resume, and
+  `apt-mark hold` was spawned on every resume. Checks now run in the background; the API
+  repair runs only when something is missing, never twice at once; apt hold once per process.
+- Download tab: the UI thread was flooded with a post for every PTY chunk – updates are now
+  throttled. The old activity's `onDestroy` could clear the new activity's listener.
+  Multi-byte (Thai) characters split across reads no longer turn into garbage.
+- Boot scripts: dialogs no longer crash if the screen was closed while a script ran; failed
+  permission-toggle / delete now report an error instead of silently showing wrong state.
+- Permissions: typo fix, duplicate header removed, SEND_SMS and READ_PHONE_STATE added
+  (needed by `termux-sms-send` / `termux-telephony-*`).
+
+UI/UX
+- Home: "Open Terminal" is now the first button (one tap from launch).
+- Permissions: granted counter and a "Grant all missing" button.
+- API playground: search box to filter the 57 commands; Run button is disabled while running.
+- Download tab: larger touch target, details dialog localized (Thai/English).

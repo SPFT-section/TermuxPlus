@@ -58,16 +58,6 @@ public class PlusPermissionsActivity extends PlusBaseActivity {
         scroll.addView(content);
         setContentView(scroll);
 
-        TextView title = PlusUi.title(this, th("สิทธิ์การใช้งาน", "Permissions"));
-        content.addView(title);
-        content.addView(PlusUi.body(this, th(
-            "TermuxPlus ใช้สิทธิ์เหล่านี้เพื่อให้คำสั่ง termux-* ทำงานได้เหมือนแอปแยกเดิม "
-                + "ระบบจะไม่ให้สิทธิ์อัตโนมัติเพื่อความปลอดภัย คุณเลือกให้เฉพาะที่ใช้",
-            "TermuxPlus needs these permissions so the termux-* commands behave like the original "
-                + "add-on apps. Android never grants them automatically, so enable only what you use."),
-            PlusUi.MUTED));
-        content.addView(PlusUi.gap(this, 12));
-
         buildList();
     }
 
@@ -93,12 +83,27 @@ public class PlusPermissionsActivity extends PlusBaseActivity {
         runtime.add(new Item("ตำแหน่ง", "Location", "สำหรับ termux-location", "For termux-location", Manifest.permission.ACCESS_FINE_LOCATION, null));
         runtime.add(new Item("รายชื่อผู้ติดต่อ", "Contacts", "สำหรับ termux-contact-list", "For termux-contact-list", Manifest.permission.READ_CONTACTS, null));
         runtime.add(new Item("SMS", "SMS", "สำหรับ termux-sms-list, termux-sms-inbox, termux-sms-send", "For termux-sms-list, termux-sms-inbox and termux-sms-send", Manifest.permission.READ_SMS, null));
+        runtime.add(new Item("ส่ง SMS", "Send SMS", "สำหรับ termux-sms-send", "For termux-sms-send", Manifest.permission.SEND_SMS, null));
+        runtime.add(new Item("สถานะโทรศัพท์", "Phone state", "สำหรับ termux-telephony-deviceinfo และ termux-telephony-cellinfo", "For termux-telephony-deviceinfo and termux-telephony-cellinfo", Manifest.permission.READ_PHONE_STATE, null));
         runtime.add(new Item("บันทึกการโทร", "Call log", "สำหรับ termux-call-log", "For termux-call-log", Manifest.permission.READ_CALL_LOG, null));
         runtime.add(new Item("โทรออก", "Phone calls", "สำหรับ termux-telephony-call", "For termux-telephony-call", Manifest.permission.CALL_PHONE, null));
         runtime.add(new Item("เซนเซอร์", "Body sensors", "สำหรับ termux-sensor", "For termux-sensor", Manifest.permission.BODY_SENSORS, null));
         runtime.add(new Item("การแจ้งเตือน", "Notifications", "เพื่อให้เห็นผลลัพธ์ของคำสั่งที่รันเบื้องหลัง (Android 13+)", "To show results of background commands (Android 13+)", "android.permission.POST_NOTIFICATIONS", null));
 
+        final List<String> missing = new ArrayList<>();
+        for (Item item : runtime) {
+            if (!isRuntimeGranted(item.permission)) missing.add(item.permission);
+        }
         content.addView(PlusUi.heading(this, th("สิทธิ์ทั่วไป", "Runtime permissions")));
+        content.addView(PlusUi.body(this, th("อนุญาตแล้ว ", "Granted ") + (runtime.size() - missing.size()) + "/" + runtime.size(),
+            missing.isEmpty() ? PlusUi.GREEN : PlusUi.AMBER));
+        if (!missing.isEmpty()) {
+            content.addView(PlusUi.gap(this, 6));
+            content.addView(PlusUi.button(this, com.termux.R.drawable.ic_px_check,
+                th("ขอสิทธิ์ที่ยังไม่ให้ทั้งหมด (" + missing.size() + ")", "Grant all missing (" + missing.size() + ")"),
+                v -> requestPermissions(missing.toArray(new String[0]), REQ_PERMISSION)));
+            content.addView(PlusUi.gap(this, 6));
+        }
         for (Item item : runtime) {
             addRuntimeCard(item);
         }
@@ -107,7 +112,7 @@ public class PlusPermissionsActivity extends PlusBaseActivity {
         content.addView(PlusUi.heading(this, th("สิทธิ์แบบพิเศษ", "Special access")));
 
         addSpecialCard("ตั้งค่าระบบ (ความสว่าง/เสียง)", "Modify system settings",
-            "termux-brightness ต้องใช้สิทธิ์ này", "termux-brightness needs this", "write_settings");
+            "termux-brightness ต้องใช้สิทธิ์นี้", "termux-brightness needs this", "write_settings");
         addSpecialCard("แสดงทับแอปอื่น", "Display over other apps",
             "termux-toast และ dialog อาจต้องใช้", "termux-toast and dialogs may need this", "overlay");
         addSpecialCard("เข้าถึงไฟล์ทั้งหมด", "All files access",

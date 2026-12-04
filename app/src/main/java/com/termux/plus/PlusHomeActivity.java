@@ -44,7 +44,10 @@ public class PlusHomeActivity extends PlusBaseActivity {
         root.addView(PlusUi.body(this, th(
             "Terminal • API • Boot รวมอยู่ในแอปเดียว",
             "Terminal • API • Boot in a single app"), PlusUi.MUTED));
-        root.addView(PlusUi.gap(this, 12));
+        root.addView(PlusUi.gap(this, 10));
+        root.addView(PlusUi.button(this, com.termux.R.drawable.ic_px_terminal,
+            th("เปิด Terminal", "Open Terminal"), v -> openTerminal()));
+        root.addView(PlusUi.gap(this, 6));
 
         // ------------------------------------------------------------------ mascot
         root.addView(PlusUi.mascotCard(this, "TermuxPlus · " + th("เพื่อนคู่ Terminal ของคุณ", "Your Terminal Buddy"), 144));
@@ -73,8 +76,6 @@ public class PlusHomeActivity extends PlusBaseActivity {
         // ------------------------------------------------------------------ main actions
         LinearLayout actions = PlusUi.card(this);
         actions.addView(PlusUi.heading(this, th("เมนูหลัก", "Main menu")));
-        Button terminal = PlusUi.button(this, com.termux.R.drawable.ic_px_terminal, th("เปิด Terminal", "Open Terminal"), v -> openTerminal());
-        actions.addView(terminal);
         actions.addView(PlusUi.twoButtons(this,
             PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_bolt, th("API ทั้งหมด", "API playground"), v -> startActivity(new Intent(this, PlusApiActivity.class))),
             PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_play, th("สคริปต์ Boot", "Boot scripts"), v -> startActivity(new Intent(this, PlusBootActivity.class)))));
@@ -104,14 +105,22 @@ public class PlusHomeActivity extends PlusBaseActivity {
                 }
                 updateButtonSafeDisable(v);
                 PlusUpdater.checkAndDownload(this, new PlusUpdater.Listener() {
+                    private boolean alive() { return !isFinishing() && !isDestroyed(); }
                     @Override public void onStatus(String message, int percent) {
+                        if (alive()) updateStatus.setText(message);
+                    }
+                    @Override public void onUpToDate(String message) {
+                        if (!alive()) return;
                         updateStatus.setText(message);
+                        v.setEnabled(true);
                     }
                     @Override public void onError(String message) {
+                        if (!alive()) return;
                         updateStatus.setText(th("อัปเดตไม่สำเร็จ: ", "Update failed: ") + message);
                         v.setEnabled(true);
                     }
                     @Override public void onReadyToInstall() {
+                        if (!alive()) return;
                         updateStatus.setText(th("ส่งคำขอติดตั้งแล้ว โปรดยืนยันในหน้าต่าง Android",
                             "Installer opened. Confirm the Android installation prompt."));
                         v.setEnabled(true);
@@ -201,14 +210,24 @@ public class PlusHomeActivity extends PlusBaseActivity {
         }
     }
 
-    private void refreshStatus(boolean repair) {
-        boolean bootstrap = PlusSetup.isBootstrapInstalled();
+    private boolean apiRepairRunning = false;
+
+    private void refreshStatus(final boolean repair) {
+        // The checks read up to 8 MB of files, so they run on the background executor.
+        PlusSetup.loadStatus(status -> {
+            if (isFinishing() || isDestroyed()) return;
+            applyStatus(status, repair);
+        });
+    }
+
+    private void applyStatus(PlusSetup.Status status, boolean repair) {
+        boolean bootstrap = status.bootstrap;
         bootstrapStatus.setText(th("Bootstrap: ", "Bootstrap: ")
             + (bootstrap ? th("ติดตั้งแล้ว", "installed") : th("ยังไม่ได้ติดตั้ง — เปิด Terminal", "not installed — open Terminal")));
         bootstrapStatus.setTextColor(bootstrap ? PlusUi.GREEN : PlusUi.RED);
 
-        boolean api = PlusSetup.isApiPackageInstalled();
-        boolean patched = PlusSetup.isApiPackagePatched();
+        boolean api = status.apiInstalled;
+        boolean patched = status.apiPatched;
         if (!bootstrap) {
             apiStatus.setText(th("TermuxPlus API: รอ bootstrap", "TermuxPlus API: waiting for bootstrap"));
             apiStatus.setTextColor(PlusUi.MUTED);
@@ -223,7 +242,7 @@ public class PlusHomeActivity extends PlusBaseActivity {
             apiStatus.setTextColor(PlusUi.AMBER);
         }
 
-        int bootCount = PlusSetup.listBootScripts().size();
+        int bootCount = status.bootScripts;
         bootStatus.setText(th("สคริปต์ตอนเปิดเครื่อง: ", "Boot scripts: ") + bootCount);
         bootStatus.setTextColor(bootCount > 0 ? PlusUi.GREEN : PlusUi.MUTED);
 
@@ -245,11 +264,19 @@ public class PlusHomeActivity extends PlusBaseActivity {
         progressHolder.removeAllViews();
         progressHolder.addView(PlusUi.progress(this, okCount, 5));
 
-        if (bootstrap) {
+        // Only install/repair when something is actually missing, and never twice at once.
+        // (Before, every onResume re-ran the installer check.)
+        if (bootstrap && !patched && !apiRepairRunning) {
+            apiRepairRunning = true;
             PlusSetup.ensureApiPackage(this, (ok, message) -> {
+                apiRepairRunning = false;
+                if (isFinishing() || isDestroyed()) return;
                 apiStatus.setText("TermuxPlus API: " + message);
                 apiStatus.setTextColor(ok ? PlusUi.GREEN : PlusUi.RED);
             });
+        } else if (repair && bootstrap && patched) {
+            Toast.makeText(this, th("ทุกอย่างปกติ ไม่ต้องซ่อมแซม", "Everything looks fine, nothing to repair"),
+                Toast.LENGTH_SHORT).show();
         }
 
         if (repair && !bootstrap) {

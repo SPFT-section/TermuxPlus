@@ -74,6 +74,11 @@ public final class TerminalDownloadTracker {
 
     public static void setListener(Listener value) { listener = value; }
 
+    /** Clears the listener only if it is still {@code value}: a newer activity may have replaced it. */
+    public static void clearListener(Listener value) {
+        synchronized (LOCK) { if (listener == value) listener = null; }
+    }
+
     public static Parser newParser() { return new Parser(); }
 
     /** Human readable list of the items seen recently, newest last. For the details dialog. */
@@ -83,7 +88,7 @@ public final class TerminalDownloadTracker {
             StringBuilder sb = new StringBuilder();
             for (Map.Entry<String, Integer> e : history.entrySet()) {
                 int p = e.getValue();
-                sb.append(p >= 100 ? "\u2713 100%  " : p >= 0 ? String.format("\u2026 %3d%%  ", p) : "\u2026       ")
+                sb.append(p >= 100 ? "\u2713 100%  " : p >= 0 ? String.format(java.util.Locale.US, "\u2026 %3d%%  ", p) : "\u2026       ")
                     .append(e.getKey()).append('\n');
             }
             return sb.toString().trim();
@@ -94,6 +99,10 @@ public final class TerminalDownloadTracker {
 
     public static final class Parser {
         private final StringBuilder line = new StringBuilder();
+        private final java.nio.charset.CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPLACE);
+        private final java.nio.ByteBuffer carry = java.nio.ByteBuffer.allocate(8192);
 
         /** Called from the PTY reader thread for every chunk read. */
         public void accept(byte[] bytes, int offset, int length) {
@@ -107,7 +116,7 @@ public final class TerminalDownloadTracker {
 
         private void acceptUnsafe(byte[] bytes, int offset, int length) {
             if (bytes == null || length <= 0) return;
-            String chunk = new String(bytes, offset, length, StandardCharsets.UTF_8);
+            String chunk = decode(bytes, offset, length);
             // Cursor-positioning sequences (apt draws its bar with ESC 7 / ESC 8 / ESC[row;colf)
             // end a logical line even though no newline is sent.
             chunk = CURSOR_BREAK.matcher(chunk).replaceAll("\n");
@@ -126,6 +135,20 @@ public final class TerminalDownloadTracker {
             // Progress bars drawn with cursor movement (apt "Progress: [ 45%]") never send a
             // newline; look at the unfinished line too (idempotent, the buffer is kept).
             if (line.length() > 0 && line.indexOf("%") >= 0) process(line.toString());
+        }
+
+        /** UTF-8 decode that keeps an incomplete trailing sequence for the next chunk. */
+        private String decode(byte[] bytes, int offset, int length) {
+            if (carry.remaining() < length) carry.clear(); // pathological: drop leftovers, never overflow
+            if (length > carry.capacity()) return new String(bytes, offset, length, StandardCharsets.UTF_8);
+            carry.put(bytes, offset, length);
+            carry.flip();
+            java.nio.CharBuffer out = java.nio.CharBuffer.allocate(carry.remaining() + 1);
+            decoder.reset();
+            decoder.decode(carry, out, false);
+            carry.compact();
+            out.flip();
+            return out.toString();
         }
 
         private void flush() {

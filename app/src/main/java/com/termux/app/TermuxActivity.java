@@ -180,6 +180,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private String mDownloadPackage = "";
     private String mDownloadDetail = "";
     private int mDownloadPercent = -1;
+    private TerminalDownloadTracker.Listener mDownloadListener;
+    private final Object mDownloadLock = new Object();
+    private int mLastPostedPercent = -2;
+    private boolean mLastPostedFinished = false;
+    private long mLastPostedAt = 0;
     private final Runnable mHideDownloadChip = () -> {
         if (mDownloadChip != null) mDownloadChip.setVisibility(View.GONE);
     };
@@ -248,6 +253,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         final float dp = getResources().getDisplayMetrics().density;
         mDownloadChip.setPadding((int) (12 * dp), (int) (8 * dp), (int) (12 * dp), (int) (8 * dp));
         mDownloadChip.setBackgroundColor(0xEE111827);
+        mDownloadChip.setMinHeight((int) (40 * getResources().getDisplayMetrics().density));
+        mDownloadChip.setGravity(android.view.Gravity.CENTER_VERTICAL);
         mDownloadChip.setVisibility(View.GONE);
         android.widget.RelativeLayout.LayoutParams chipParams = new android.widget.RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -273,25 +280,43 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setTermuxTerminalViewAndClients();
 
         setTerminalToolbarView(savedInstanceState);
-        TerminalDownloadTracker.setListener((packageName, percent, detail, active) -> runOnUiThread(() -> {
-            if (mDownloadChip == null) return;
-            mDownloadPackage = packageName == null ? "" : packageName;
-            mDownloadPercent = percent;
-            mDownloadDetail = detail == null ? "" : detail;
-            // Any new update cancels the pending auto-hide; a stalled / aborted download
-            // (Ctrl+C, closed session) must not leave the tab on screen forever.
-            mDownloadChip.removeCallbacks(mHideDownloadChip);
-            if (!active && percent == 100) {
-                mDownloadChip.setText("Downloads 100%  \u00b7  \u22ee");
-                mDownloadChip.setVisibility(View.VISIBLE);
-                mDownloadChip.postDelayed(mHideDownloadChip, 2200);
-            } else {
-                String value = percent >= 0 ? percent + "%" : "\u0e01\u0e33\u0e25\u0e31\u0e07\u0e17\u0e33\u0e07\u0e32\u0e19";
-                mDownloadChip.setText("Downloads  " + value + "  \u00b7  \u22ee");
-                mDownloadChip.setVisibility(View.VISIBLE);
-                mDownloadChip.postDelayed(mHideDownloadChip, 8000);
+        mDownloadListener = (packageName, percent, detail, active) -> {
+            // Called from the PTY reader thread for every chunk. Only touch the UI when the
+            // visible state changed, otherwise a fast apt/curl stream floods the main thread.
+            final long now = android.os.SystemClock.uptimeMillis();
+            final boolean finished = !active && percent == 100;
+            synchronized (mDownloadLock) {
+                boolean same = percent == mLastPostedPercent && finished == mLastPostedFinished;
+                if (same && now - mLastPostedAt < 1500) {
+                    mDownloadPackage = packageName == null ? "" : packageName;
+                    mDownloadDetail = detail == null ? "" : detail;
+                    return;
+                }
+                mLastPostedPercent = percent;
+                mLastPostedFinished = finished;
+                mLastPostedAt = now;
             }
-        }));
+            runOnUiThread(() -> {
+                if (mDownloadChip == null || isFinishing()) return;
+                mDownloadPackage = packageName == null ? "" : packageName;
+                mDownloadPercent = percent;
+                mDownloadDetail = detail == null ? "" : detail;
+                // Any new update cancels the pending auto-hide; a stalled / aborted download
+                // (Ctrl+C, closed session) must not leave the tab on screen forever.
+                mDownloadChip.removeCallbacks(mHideDownloadChip);
+                if (finished) {
+                    mDownloadChip.setText("Downloads 100%  \u00b7  \u22ee");
+                    mDownloadChip.setVisibility(View.VISIBLE);
+                    mDownloadChip.postDelayed(mHideDownloadChip, 2200);
+                } else {
+                    String value = percent >= 0 ? percent + "%" : "...";
+                    mDownloadChip.setText("Downloads  " + value + "  \u00b7  \u22ee");
+                    mDownloadChip.setVisibility(View.VISIBLE);
+                    mDownloadChip.postDelayed(mHideDownloadChip, 8000);
+                }
+            });
+        };
+        TerminalDownloadTracker.setListener(mDownloadListener);
 
         setSettingsButtonView();
 
@@ -372,17 +397,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void showDownloadDetails() {
         if (mDownloadChip == null) return;
-        String percent = mDownloadPercent >= 0 ? mDownloadPercent + "%" : "\u0e01\u0e33\u0e25\u0e31\u0e07\u0e14\u0e32\u0e27\u0e19\u0e4c\u0e42\u0e2b\u0e25\u0e14";
+        final boolean thai = com.termux.plus.PlusLocale.isThai(this);
+        String percent = mDownloadPercent >= 0 ? mDownloadPercent + "%" : (thai ? "กำลังดาวน์โหลด" : "downloading");
         StringBuilder details = new StringBuilder();
-        details.append("Progress: ").append(percent);
+        details.append(thai ? "ความคืบหน้า: " : "Progress: ").append(percent);
         String items = TerminalDownloadTracker.getHistory();
         if (!items.isEmpty()) details.append("\n\n").append(items);
         else if (!mDownloadPackage.isEmpty()) details.append("\n\n").append(mDownloadPackage);
         if (!mDownloadDetail.isEmpty()) details.append("\n\n").append(mDownloadDetail);
         new AlertDialog.Builder(this)
-            .setTitle("Download details")
+            .setTitle(thai ? "รายละเอียดการดาวน์โหลด" : "Download details")
             .setMessage(details.toString())
-            .setPositiveButton("\u0e1b\u0e34\u0e14", null)
+            .setPositiveButton(thai ? "ปิด" : "Close", null)
             .show();
     }
 
@@ -410,7 +436,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     public void onDestroy() {
-        TerminalDownloadTracker.setListener(null);
+        TerminalDownloadTracker.clearListener(mDownloadListener);
         if (mDownloadChip != null) mDownloadChip.removeCallbacks(mHideDownloadChip);
         super.onDestroy();
 
