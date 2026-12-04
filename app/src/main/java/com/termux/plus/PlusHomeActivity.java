@@ -83,6 +83,44 @@ public class PlusHomeActivity extends PlusBaseActivity {
             PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_gear, th("ตั้งค่า", "Settings"), v -> startActivity(new Intent(this, PlusSettingsActivity.class)))));
         root.addView(actions);
 
+        // ------------------------------------------------------------------ in-place updater
+        LinearLayout updateCard = PlusUi.card(this);
+        updateCard.addView(PlusUi.heading(this, th("อัปเดต TermuxPlus", "TermuxPlus updater")));
+        TextView updateStatus = PlusUi.body(this,
+            th("ตรวจสอบรุ่นใหม่และติดตั้งทับรุ่นเดิม โดยเก็บข้อมูลผู้ใช้ไว้",
+               "Check for a new release and install over the current app while preserving user data"),
+            PlusUi.MUTED);
+        updateCard.addView(updateStatus);
+        updateCard.addView(PlusUi.gap(this, 6));
+        Button updateButton = PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_check,
+            th("ตรวจสอบและอัปเดต", "Check for updates"), v -> {
+                if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                    Intent permissionIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                    startActivity(permissionIntent);
+                    updateStatus.setText(th("อนุญาตติดตั้งแอปจากแหล่งนี้ แล้วกดอัปเดตอีกครั้ง",
+                        "Allow installs from this source, then tap Check for updates again."));
+                    return;
+                }
+                updateButtonSafeDisable(v);
+                PlusUpdater.checkAndDownload(this, new PlusUpdater.Listener() {
+                    @Override public void onStatus(String message, int percent) {
+                        updateStatus.setText(message);
+                    }
+                    @Override public void onError(String message) {
+                        updateStatus.setText(th("อัปเดตไม่สำเร็จ: ", "Update failed: ") + message);
+                        v.setEnabled(true);
+                    }
+                    @Override public void onReadyToInstall() {
+                        updateStatus.setText(th("ส่งคำขอติดตั้งแล้ว โปรดยืนยันในหน้าต่าง Android",
+                            "Installer opened. Confirm the Android installation prompt."));
+                        v.setEnabled(true);
+                    }
+                });
+            });
+        updateCard.addView(updateButton);
+        root.addView(updateCard);
+
         // ------------------------------------------------------------------ quick actions
         LinearLayout quick = PlusUi.card(this);
         quick.addView(PlusUi.heading(this, th("คำสั่งด่วน", "Quick actions")));
@@ -124,6 +162,10 @@ public class PlusHomeActivity extends PlusBaseActivity {
     protected void onResume() {
         super.onResume();
         refreshStatus(false);
+    }
+
+    private void updateButtonSafeDisable(View view) {
+        view.setEnabled(false);
     }
 
     private void addQuickAction(LinearLayout parent, String label, String command, String toast) {

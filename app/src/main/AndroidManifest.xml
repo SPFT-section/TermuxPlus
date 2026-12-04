@@ -101,6 +101,10 @@
             android:label="@string/application_name"
             android:theme="@style/Theme.TermuxPlus" />
 
+        <receiver
+            android:name=".plus.PlusInstallResultReceiver"
+            android:exported="false" />
+
         <!-- TermuxPlus: bridge used by the bundled, receiver-patched termux-api shell client. -->
         <receiver
             android:name=".ApiReceiver"

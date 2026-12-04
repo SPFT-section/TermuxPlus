@@ -25,6 +25,7 @@ import android.widget.ImageButton;
 import android.widget.ListView;
 import android.widget.RelativeLayout;
 import android.widget.Toast;
+import android.widget.TextView;
 
 import com.termux.R;
 import com.termux.app.api.file.FileReceiverActivity;
@@ -55,6 +56,7 @@ import com.termux.shared.termux.theme.TermuxThemeUtils;
 import com.termux.shared.theme.NightMode;
 import com.termux.shared.view.ViewUtils;
 import com.termux.terminal.TerminalSession;
+import com.termux.terminal.TerminalDownloadTracker;
 import com.termux.terminal.TerminalSessionClient;
 import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
@@ -174,6 +176,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int mNavBarHeight;
 
     private float mTerminalToolbarDefaultHeight;
+    private TextView mDownloadChip;
+    private String mDownloadPackage = "";
+    private String mDownloadDetail = "";
+    private int mDownloadPercent = -1;
+    private final Runnable mHideDownloadChip = () -> {
+        if (mDownloadChip != null) mDownloadChip.setVisibility(View.GONE);
+    };
+
 
 
     private static final int CONTEXT_MENU_SELECT_URL_ID = 0;
@@ -228,6 +238,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         mTermuxActivityRootView = findViewById(R.id.activity_termux_root_view);
         mTermuxActivityRootView.setActivity(this);
+
+        // Compact download tab overlays the terminal without taking terminal rows.
+        android.widget.RelativeLayout terminalLayer = findViewById(R.id.activity_termux_root_relative_layout);
+        mDownloadChip = new TextView(this);
+        mDownloadChip.setTextColor(0xFFE6E9FF);
+        mDownloadChip.setTextSize(12);
+        mDownloadChip.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+        final float dp = getResources().getDisplayMetrics().density;
+        mDownloadChip.setPadding((int) (12 * dp), (int) (8 * dp), (int) (12 * dp), (int) (8 * dp));
+        mDownloadChip.setBackgroundColor(0xEE111827);
+        mDownloadChip.setVisibility(View.GONE);
+        android.widget.RelativeLayout.LayoutParams chipParams = new android.widget.RelativeLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        chipParams.addRule(android.widget.RelativeLayout.ALIGN_PARENT_TOP);
+        chipParams.addRule(android.widget.RelativeLayout.ALIGN_PARENT_END);
+        chipParams.topMargin = (int) (8 * dp);
+        chipParams.rightMargin = (int) (8 * dp);
+        terminalLayer.addView(mDownloadChip, chipParams);
+        mDownloadChip.setOnClickListener(v -> showDownloadDetails());
         mTermuxActivityBottomSpaceView = findViewById(R.id.activity_termux_bottom_space_view);
         mTermuxActivityRootView.setOnApplyWindowInsetsListener(new TermuxActivityRootView.WindowInsetsListener());
 
@@ -244,6 +273,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setTermuxTerminalViewAndClients();
 
         setTerminalToolbarView(savedInstanceState);
+        TerminalDownloadTracker.setListener((packageName, percent, detail, active) -> runOnUiThread(() -> {
+            if (mDownloadChip == null) return;
+            mDownloadPackage = packageName == null ? "" : packageName;
+            mDownloadPercent = percent;
+            mDownloadDetail = detail == null ? "" : detail;
+            // Any new update cancels the pending auto-hide; a stalled / aborted download
+            // (Ctrl+C, closed session) must not leave the tab on screen forever.
+            mDownloadChip.removeCallbacks(mHideDownloadChip);
+            if (!active && percent == 100) {
+                mDownloadChip.setText("Downloads 100%  \u00b7  \u22ee");
+                mDownloadChip.setVisibility(View.VISIBLE);
+                mDownloadChip.postDelayed(mHideDownloadChip, 2200);
+            } else {
+                String value = percent >= 0 ? percent + "%" : "\u0e01\u0e33\u0e25\u0e31\u0e07\u0e17\u0e33\u0e07\u0e32\u0e19";
+                mDownloadChip.setText("Downloads  " + value + "  \u00b7  \u22ee");
+                mDownloadChip.setVisibility(View.VISIBLE);
+                mDownloadChip.postDelayed(mHideDownloadChip, 8000);
+            }
+        }));
 
         setSettingsButtonView();
 
@@ -322,6 +370,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mIsOnResumeAfterOnCreate = false;
     }
 
+    private void showDownloadDetails() {
+        if (mDownloadChip == null) return;
+        String percent = mDownloadPercent >= 0 ? mDownloadPercent + "%" : "\u0e01\u0e33\u0e25\u0e31\u0e07\u0e14\u0e32\u0e27\u0e19\u0e4c\u0e42\u0e2b\u0e25\u0e14";
+        StringBuilder details = new StringBuilder();
+        details.append("Progress: ").append(percent);
+        String items = TerminalDownloadTracker.getHistory();
+        if (!items.isEmpty()) details.append("\n\n").append(items);
+        else if (!mDownloadPackage.isEmpty()) details.append("\n\n").append(mDownloadPackage);
+        if (!mDownloadDetail.isEmpty()) details.append("\n\n").append(mDownloadDetail);
+        new AlertDialog.Builder(this)
+            .setTitle("Download details")
+            .setMessage(details.toString())
+            .setPositiveButton("\u0e1b\u0e34\u0e14", null)
+            .show();
+    }
+
     @Override
     protected void onStop() {
         super.onStop();
@@ -346,6 +410,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     public void onDestroy() {
+        TerminalDownloadTracker.setListener(null);
+        if (mDownloadChip != null) mDownloadChip.removeCallbacks(mHideDownloadChip);
         super.onDestroy();
 
         Logger.logDebug(LOG_TAG, "onDestroy");

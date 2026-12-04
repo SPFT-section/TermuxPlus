@@ -135,9 +135,11 @@ public final class TerminalSession extends TerminalOutput {
             public void run() {
                 try (InputStream termIn = new FileInputStream(terminalFileDescriptorWrapped)) {
                     final byte[] buffer = new byte[4096];
+                    final TerminalDownloadTracker.Parser downloadParser = TerminalDownloadTracker.newParser();
                     while (true) {
                         int read = termIn.read(buffer);
                         if (read == -1) return;
+                        downloadParser.accept(buffer, 0, read);
                         if (!mProcessToTerminalIOQueue.write(buffer, 0, read)) return;
                         mMainThreadHandler.sendEmptyMessage(MSG_NEW_INPUT);
                     }

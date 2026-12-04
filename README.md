@@ -25,19 +25,25 @@ API Playground และ Boot Manager ที่ใช้งานง่ายข
 
 ## ดาวน์โหลด
 
-รุ่นล่าสุด: **v1.0.2** (arm64-v8a, debug signing)
+รุ่นล่าสุดใน source นี้: **v1.0.3** (arm64-v8a, debug signing)
 
 - [TermuxPlus-v1.0.2-arm64-v8a.apk](https://github.com/SPFT-section/TermuxPlus/releases/download/v1.0.2/TermuxPlus-v1.0.2-arm64-v8a.apk)
 - SHA-256: `97c3853231d5892bcf5c4112a4a588df53b05fad3431bd11a8588774b93c7592`
 - Signing certificate SHA-256: `b6da01480eefd5fbf2cd3771b8d1021ec791304bdd6c4bf41d3faabad48ee5e1`
 
-## ติดตั้ง
+## ติดตั้งและอัปเดต
 
-1. ถอน `Termux`, `Termux:API`, `Termux:Boot` เวอร์ชันเดิมออกก่อน (ถ้ามี)
-2. ติดตั้ง APK จาก [Releases](../../releases) หรือ artifact จาก GitHub Actions
-3. เปิดแอป → เปิด **Terminal** หนึ่งครั้งเพื่อติดตั้ง bootstrap
-4. กลับหน้า Home → ตรวจสอบสถานะ → ให้สิทธิ์ที่ต้องใช้ใน **Permission Center**
-5. แนะนำให้ปิด battery optimization ให้ TermuxPlus
+**ติดตั้งครั้งแรกจาก Termux ทางการ:** เนื่องจากใช้ package ID `com.termux` แต่ signing
+certificate ของแอปทางการไม่ตรงกับ TermuxPlus จึงต้องสำรองข้อมูลและถอนแอปทางการก่อน
+การติดตั้งครั้งแรก (ข้อมูลเดิมไม่สามารถย้ายอัตโนมัติ)
+
+**อัปเดต TermuxPlus เป็นรุ่นใหม่:** ใช้ปุ่ม **ตรวจสอบและอัปเดต** ในหน้า Home ได้
+ระบบดาวน์โหลด APK และส่งให้ Android PackageInstaller ติดตั้งทับแอปเดิม โดยข้อมูลใน
+`$HOME`, แพ็กเกจ และการตั้งค่าจะคงอยู่ ตราบใดที่ APK รุ่นใหม่ใช้ package ID และ
+signing certificate เดียวกับรุ่นที่ติดตั้งอยู่ หากลายเซ็นไม่ตรง Android จะปฏิเสธการอัปเดต
+
+หลังติดตั้งครั้งแรก เปิดแอป → เปิด **Terminal** หนึ่งครั้งเพื่อติดตั้ง bootstrap →
+กลับหน้า Home → ตรวจสอบสถานะ → ให้สิทธิ์ที่ต้องใช้ใน **Permission Center**
 
 APK ที่ build จาก CI เป็น **debug signing** เหมาะกับการ sideload ไม่เหมาะกับ Play Store
 (และ Play Store ไม่รับ targetSdk 28 + GPLv3 อยู่แล้ว)

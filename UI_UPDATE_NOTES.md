@@ -63,3 +63,30 @@ Build verification:
 
 - Terminal background shows a dim pixel-art "termuxplus" watermark (`PixelWatermark`, drawn behind the text).
 - New launcher icon: gradient `>_` terminal window with a purple "+" badge (`tools/gen-pixel-icons.py`); in-app logo regenerated to match.
+
+
+## v1.0.3 – In-place updater and terminal download chip
+
+- Added GitHub latest-release checking and APK download with byte-based progress.
+- APK updates are handed to Android PackageInstaller as an in-place package update.
+  Existing app data is retained by Android when package name and signing certificate match.
+- Added a compact Downloads chip over the terminal; it does not consume terminal rows.
+- Terminal PTY output is inspected for common APT/pkg `Get:` and percentage progress.
+  Tapping the chip opens package/progress details.
+- Bumped app version to 1.0.3 (versionCode 122).
+- Important: updates require the same `com.termux` package ID and the same signing key.
+  A build signed with a different certificate cannot update the installed app; Android
+  will reject it rather than erase or replace the existing installation.
+
+## v1.0.3 – Download tab rework (tracker rewrite)
+
+- `TerminalDownloadTracker` now parses the PTY stream line by line (ANSI stripped, cursor moves
+  treated as line breaks, partial lines kept across read chunks) with one parser per terminal session.
+- Detects apt/pkg (`Get:` + `Progress: [ n%]`), wget, curl (progress meter and `-#`), git
+  (Receiving objects etc.), pip (`x/y MB`) and generic bars that have a bar or speed/ETA.
+  Plain `NN%` output such as `df` or battery levels no longer shows the tab.
+- The tab shows only `Downloads NN% · ⋮`; tapping it opens details with the list of
+  package/file names and their state. Terminal output itself is unchanged.
+- The tab hides itself 2.2 s after 100% and after 8 s without updates (Ctrl+C / aborted download).
+- Parser exceptions are swallowed so they can never end the PTY reader thread.
+- Chip padding/margins are now in dp.
