@@ -84,6 +84,8 @@ public class PlusHomeActivity extends PlusBaseActivity {
             PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_gear, th("ตั้งค่า", "Settings"), v -> startActivity(new Intent(this, PlusSettingsActivity.class)))));
         actions.addView(PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_plus, th("ส่วนเสริม", "Add-ons"),
             v -> startActivity(new Intent(this, PlusAddonsActivity.class))));
+        actions.addView(PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_folder, "GitHub",
+            v -> startActivity(new Intent(this, PlusGitHubActivity.class))));
         root.addView(actions);
 
         // ------------------------------------------------------------------ in-place updater
