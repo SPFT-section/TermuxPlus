@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# tpgh - GitHub manager for TermuxPlus. Token comes from $GITHUB_TOKEN (never hard-coded).
+# Usage: tpgh repos | runs OWNER/REPO | build OWNER/REPO [workflow.yml] [ref] |
+#        api METHOD PATH [json] | push|pull [git args] | log
+set -u
+LOG="${TPGH_LOG:-$HOME/.termuxplus/github.log}"
+mkdir -p "$(dirname "$LOG")"
+log() { printf '{"time":"%s","action":"%s","target":"%s","result":"%s"}\n' \
+  "$(date -u +%FT%TZ)" "$1" "$2" "$3" >> "$LOG"; }
+need_token() { [ -n "${GITHUB_TOKEN:-}" ] || { echo "Set GITHUB_TOKEN first" >&2; exit 1; }; }
+api() { # METHOD PATH [BODY]
+  need_token
+  local out code
+  out=$(curl -sS -w '\n%{http_code}' -X "$1" \
+    -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+    ${3:+-d "$3"} "https://api.github.com$2") || { log api "$1 $2" "curl-error"; return 1; }
+  code=${out##*$'\n'}; log api "$1 $2" "$code"
+  printf '%s\n' "${out%$'\n'*}"
+  [ "$code" -lt 300 ]
+}
+cmd=${1:-help}; shift || true
+case "$cmd" in
+  repos) api GET "/user/repos?per_page=100&sort=updated" | grep -E '"full_name"' | sed 's/.*: "\(.*\)".*/\1/' ;;
+  runs)  api GET "/repos/$1/actions/runs?per_page=10" | grep -E '"(name|status|conclusion|html_url)"' | head -40 ;;
+  build) api POST "/repos/$1/actions/workflows/${2:-build.yml}/dispatches" "{\"ref\":\"${3:-main}\"}" \
+           && { echo "Build triggered"; log build "$1 ${2:-build.yml}@${3:-main}" "triggered"; } ;;
+  api)   api "$1" "$2" "${3:-}" ;;
+  push|pull) git "$cmd" "$@"; rc=$?; log "$cmd" "$(git remote get-url origin 2>/dev/null | sed 's#//[^@]*@#//#')" "exit=$rc"; exit $rc ;;
+  log)   tail -n "${1:-30}" "$LOG" ;;
+  *)     sed -n '2,4p' "$0" ;;
+esac
