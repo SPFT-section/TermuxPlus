@@ -82,8 +82,9 @@ public class PlusHomeActivity extends PlusBaseActivity {
         actions.addView(PlusUi.twoButtons(this,
             PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_lock, th("จัดการสิทธิ์", "Permissions"), v -> startActivity(new Intent(this, PlusPermissionsActivity.class))),
             PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_gear, th("ตั้งค่า", "Settings"), v -> startActivity(new Intent(this, PlusSettingsActivity.class)))));
-        actions.addView(PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_plus, th("ส่วนเสริม", "Add-ons"),
-            v -> startActivity(new Intent(this, PlusAddonsActivity.class))));
+        actions.addView(PlusUi.twoButtons(this,
+            PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_folder, th("โปรเจกต์ / GitHub", "Projects / GitHub"), v -> startActivity(new Intent(this, PlusProjectsActivity.class))),
+            PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_plus, th("ส่วนเสริม", "Add-ons"), v -> startActivity(new Intent(this, PlusAddonsActivity.class)))));
         root.addView(actions);
 
         // ------------------------------------------------------------------ in-place updater
