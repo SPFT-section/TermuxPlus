@@ -67,7 +67,11 @@ public class GitHubClient {
         return request("POST", "/user/repos", "{\"name\":\"" + name + "\",\"private\":" + isPrivate + "}");
     }
 
-    public Response deleteRepo(String owner, String repo) { return request("DELETE", "/repos/" + owner + "/" + repo, null); }
+    public Response deleteRepo(String owner, String repo) {
+        Response r = request("DELETE", "/repos/" + owner + "/" + repo, null);
+        log.log("delete_repo", owner + "/" + repo, String.valueOf(r.code));
+        return r;
+    }
 
     public Response listBranches(String owner, String repo) { return request("GET", "/repos/" + owner + "/" + repo + "/branches", null); }
 

@@ -129,14 +129,15 @@ public final class GitHubActivity extends AppCompatActivity {
     private void showRepoActions(int pos) {
         String full = mNames.get(pos);
         String branch = mBranches.get(pos);
-        String[] items = {"Build (GitHub Actions)", "Recent runs", "Branches", "Open in browser"};
+        String[] items = {"Build (GitHub Actions)", "Recent runs", "Branches", "Open in browser", "Delete repo..."};
         new AlertDialog.Builder(this).setTitle(full).setItems(items, (d, which) -> {
             String[] ownerRepo = full.split("/", 2);
             switch (which) {
                 case 0: confirmBuild(ownerRepo[0], ownerRepo[1], branch); break;
                 case 1: callAndShow("Runs", c -> c.listWorkflowRuns(ownerRepo[0], ownerRepo[1]), "workflow_runs", "name", "status", "conclusion"); break;
                 case 2: callAndShow("Branches", c -> c.listBranches(ownerRepo[0], ownerRepo[1]), null, "name"); break;
-                default: startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/" + full)));
+                case 3: startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/" + full))); break;
+                default: confirmDeleteStep1(ownerRepo[0], ownerRepo[1]);
             }
         }).show();
     }
@@ -153,6 +154,44 @@ public final class GitHubActivity extends AppCompatActivity {
                     }).start();
                 })
                 .setNegativeButton("Cancel", null).show();
+    }
+
+    /** Delete step 1: warning dialog. */
+    private void confirmDeleteStep1(String owner, String repo) {
+        new AlertDialog.Builder(this)
+                .setTitle("Delete " + owner + "/" + repo + "?")
+                .setMessage("This permanently deletes the repository, including all code, issues and releases. It cannot be undone.")
+                .setPositiveButton("Continue", (d, w) -> confirmDeleteStep2(owner, repo))
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    /** Delete step 2: the user must type the exact repo name. */
+    private void confirmDeleteStep2(String owner, String repo) {
+        EditText input = new EditText(this);
+        input.setHint(repo);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Final confirmation")
+                .setMessage("Type the repository name to confirm:\n" + repo)
+                .setView(input)
+                .setPositiveButton("Delete forever", null)
+                .setNegativeButton("Cancel", null).create();
+        dialog.setOnShowListener(x -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (!input.getText().toString().trim().equals(repo)) {
+                input.setError("Name does not match");
+                return;
+            }
+            dialog.dismiss();
+            GitHubClient c = client();
+            if (c == null) return;
+            new Thread(() -> {
+                GitHubClient.Response r = c.deleteRepo(owner, repo);
+                runOnUiThread(() -> {
+                    mStatus.setText(r.code == 204 ? "Deleted " + owner + "/" + repo : "Delete failed: HTTP " + r.code);
+                    if (r.code == 204) loadRepos();
+                });
+            }).start();
+        }));
+        dialog.show();
     }
 
     private interface Call { GitHubClient.Response run(GitHubClient c); }
