@@ -35,6 +35,16 @@
         app:fragment="com.termux.app.fragments.settings.TermuxWidgetPreferencesFragment"/>
 
     <Preference
+        app:key="github"
+        app:title="GitHub"
+        app:summary="Manage repos, trigger builds, view action log"
+        app:persistent="false">
+        <intent
+            android:targetPackage="com.termux"
+            android:targetClass="com.termux.app.activities.GitHubActivity"/>
+    </Preference>
+
+    <Preference
         app:key="about"
         app:title="@string/about_preference_title"
         app:persistent="false"/>
