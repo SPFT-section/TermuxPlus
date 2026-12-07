@@ -151,6 +151,7 @@ public class PlusApiActivity extends PlusBaseActivity {
         output.setTextSize(12);
         output.setTypeface(Typeface.MONOSPACE);
         output.setTextColor(PlusUi.TEXT);
+        output.setTextIsSelectable(true);
         output.setText(th("กด \"รัน\" เพื่อดูผลลัพธ์", "Tap Run to see the output"));
         ScrollView outputScroll = new ScrollView(this);
         outputScroll.setPadding(0, PlusUi.dp(this, 8), 0, 0);
@@ -169,22 +170,24 @@ public class PlusApiActivity extends PlusBaseActivity {
 
         dialog.setOnShowListener(d -> {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                String command = input.getText().toString().trim();
+                final String command = input.getText().toString().trim();
                 if (command.isEmpty()) return;
+                if (command.contains("NUMBER")) {
+                    Toast.makeText(this, th("แก้คำว่า NUMBER เป็นเบอร์จริงก่อนรัน", "Replace NUMBER with a real phone number first"),
+                        Toast.LENGTH_LONG).show();
+                    return;
+                }
                 final View runButton = v;
-                runButton.setEnabled(false);
-                output.setText(th("กำลังรัน...", "Running..."));
-                new Thread(() -> {
-                    PlusSetup.CommandResult result = PlusSetup.runCommand(45,
-                        PlusSetup.PREFIX_BIN + "/bash", "-c", command);
-                    String text = result.combinedOutput();
-                    if (text.isEmpty()) text = th("(ไม่มีผลลัพธ์) exit code ", "(no output) exit code ") + result.exitCode;
-                    final String finalText = text;
-                    runOnUiThread(() -> {
-                        output.setText(finalText);
-                        runButton.setEnabled(true);
-                    });
-                }, "TermuxPlusApiRun").start();
+                if (isSensitive(command)) {
+                    new AlertDialog.Builder(this)
+                        .setTitle(th("ยืนยันการรัน", "Confirm"))
+                        .setMessage(th("คำสั่งนี้ส่งข้อความหรือโทรออกจริง รันเลยไหม?\n\n", "This really sends a message or places a call. Run it?\n\n") + command)
+                        .setPositiveButton(th("รัน", "Run"), (d2, w2) -> execute(command, runButton, output))
+                        .setNegativeButton(th("ยกเลิก", "Cancel"), null)
+                        .show();
+                    return;
+                }
+                execute(command, runButton, output);
             });
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
                 android.content.ClipboardManager clipboard =
@@ -200,6 +203,26 @@ public class PlusApiActivity extends PlusBaseActivity {
         dialog.show();
     }
 
+    private static boolean isSensitive(String command) {
+        return command.contains("termux-sms-send") || command.contains("termux-telephony-call");
+    }
+
+    private void execute(String command, final View runButton, final TextView output) {
+        runButton.setEnabled(false);
+        output.setText(th("กำลังรัน...", "Running..."));
+        new Thread(() -> {
+            PlusSetup.CommandResult result = PlusSetup.runCommand(45,
+                PlusSetup.PREFIX_BIN + "/bash", "-c", command);
+            String text = result.combinedOutput();
+            if (text.isEmpty()) text = th("(ไม่มีผลลัพธ์) exit code ", "(no output) exit code ") + result.exitCode;
+            final String finalText = text;
+            runOnUiThread(() -> {
+                output.setText(finalText);
+                runButton.setEnabled(true);
+            });
+        }, "TermuxPlusApiRun").start();
+    }
+
     private void add(String catTh, String catEn, String command, String titleTh, String titleEn,
                      String descTh, String descEn) {
         items.add(new ApiItem(catTh, catEn, command, titleTh, titleEn, descTh, descEn));
@@ -212,7 +235,8 @@ public class PlusApiActivity extends PlusBaseActivity {
         add(deviceTh, deviceEn, "termux-audio-info", "ข้อมูลเสียง", "Audio info", "ข้อมูลอุปกรณ์เสียงของเครื่อง", "Audio device information");
         add(deviceTh, deviceEn, "termux-camera-info", "ข้อมูลกล้อง", "Camera info", "รายการกล้องและความละเอียด", "Camera list and resolutions");
         add(deviceTh, deviceEn, "termux-sensor -l", "รายการเซนเซอร์", "List sensors", "แสดงเซนเซอร์ทั้งหมด", "List all available sensors");
-        add(deviceTh, deviceEn, "termux-torch on", "เปิดไฟฉาย", "Torch on", "เปิด/ปิดไฟฉาย (on/off)", "Turn the torch on/off");
+        add(deviceTh, deviceEn, "termux-torch on", "เปิดไฟฉาย", "Torch on", "เปิดไฟฉาย", "Turn the torch on");
+        add(deviceTh, deviceEn, "termux-torch off", "ปิดไฟฉาย", "Torch off", "ปิดไฟฉาย", "Turn the torch off");
         add(deviceTh, deviceEn, "termux-vibrate -d 500", "สั่น", "Vibrate", "สั่นเป็นเวลาตามที่กำหนด (มิลลิวินาที)", "Vibrate for the given milliseconds");
         add(deviceTh, deviceEn, "termux-volume", "ระดับเสียง", "Volume", "ดู/ปรับระดับเสียงแต่ละสตรีม", "Show or change stream volumes");
         add(deviceTh, deviceEn, "termux-brightness 128", "ความสว่าง", "Brightness", "ปรับความสว่างหน้าจอ (0-255)", "Set screen brightness (0-255)");
@@ -222,10 +246,10 @@ public class PlusApiActivity extends PlusBaseActivity {
 
         String storageTh = "ไฟล์และพื้นที่เก็บข้อมูล";
         String storageEn = "Files & storage";
-        add(storageTh, storageEn, "termux-storage-get /sdcard/Download/file.txt", "เลือกไฟล์", "Pick a file", "เปิดตัวเลือกไฟล์แล้วส่งเนื้อหาให้คำสั่ง", "Open a file picker and return the content");
+        add(storageTh, storageEn, "termux-storage-get ~/picked-file", "เลือกไฟล์", "Pick a file", "เปิดตัวเลือกไฟล์ แล้วบันทึกไฟล์ที่เลือกเป็น ~/picked-file", "Open a file picker and save the chosen file to ~/picked-file");
         add(storageTh, storageEn, "termux-media-scan -v /sdcard/Download", "สแกนมีเดีย", "Media scan", "แจ้งระบบให้สแกนไฟล์ใหม่", "Ask Android to rescan media files");
-        add(storageTh, storageEn, "termux-share -a send /sdcard/Download/file.txt", "แชร์ไฟล์", "Share file", "เปิดหน้าต่างแชร์ไฟล์ผ่านแอปอื่น", "Share a file through other apps");
-        add(storageTh, storageEn, "termux-saf-ls content://com.android.externalstorage.documents/root/primary", "SAF list", "SAF list", "ดูไฟล์ผ่าน Storage Access Framework", "List files via Storage Access Framework");
+        add(storageTh, storageEn, "echo \"สวัสดีจาก TermuxPlus\" | termux-share -a send", "แชร์ข้อความ", "Share text", "เปิดหน้าต่างแชร์ข้อความผ่านแอปอื่น (ใช้ termux-share -a send ไฟล์ เพื่อแชร์ไฟล์)", "Share text through other apps (use termux-share -a send FILE to share a file)");
+        add(storageTh, storageEn, "termux-saf-dirs", "โฟลเดอร์ SAF", "SAF folders", "เลือกโฟลเดอร์ที่ให้ Termux เข้าถึงผ่าน Storage Access Framework", "Pick folders Termux may access via the Storage Access Framework");
 
         String notifyTh = "การแจ้งเตือน";
         String notifyEn = "Notifications";
@@ -233,18 +257,17 @@ public class PlusApiActivity extends PlusBaseActivity {
         add(notifyTh, notifyEn, "termux-notification --title \"TermuxPlus\" --content \"งานเสร็จแล้ว\"", "สร้างการแจ้งเตือน", "Post notification", "สร้างการแจ้งเตือนพร้อมปุ่มกด", "Create a notification with actions");
         add(notifyTh, notifyEn, "termux-notification-list", "รายการแจ้งเตือน", "Notification list", "อ่านการแจ้งเตือนที่ค้างอยู่", "Read active notifications");
         add(notifyTh, notifyEn, "termux-notification-remove 1", "ลบการแจ้งเตือน", "Remove notification", "ลบการแจ้งเตือนตาม id", "Remove a notification by id");
-        add(notifyTh, notifyEn, "termux-notification-channel", "ช่องแจ้งเตือน", "Notification channels", "จัดการ Notification Channel", "Manage notification channels");
 
         String commTh = "การสื่อสาร";
         String commEn = "Communication";
         add(commTh, commEn, "termux-sms-list -l 5", "รายการ SMS", "SMS list", "ดู SMS ล่าสุด", "List recent SMS messages");
         add(commTh, commEn, "termux-sms-inbox -l 5", "กล่องข้อความ", "SMS inbox", "อ่านกล่องข้อความขาเข้า", "Read the SMS inbox");
-        add(commTh, commEn, "termux-sms-send -n 0812345678 \"สวัสดี\"", "ส่ง SMS", "Send SMS", "ส่ง SMS ไปยังหมายเลขที่กำหนด", "Send an SMS to a number");
+        add(commTh, commEn, "termux-sms-send -n NUMBER \"สวัสดี\"", "ส่ง SMS", "Send SMS", "ส่ง SMS จริง — แก้ NUMBER เป็นเบอร์ปลายทางก่อน", "Sends a real SMS — replace NUMBER with the destination first");
         add(commTh, commEn, "termux-call-log -l 5", "ประวัติการโทร", "Call log", "ดูประวัติการโทรล่าสุด", "Show recent calls");
         add(commTh, commEn, "termux-contact-list", "รายชื่อผู้ติดต่อ", "Contacts", "ดูรายชื่อผู้ติดต่อทั้งหมด", "List all contacts");
         add(commTh, commEn, "termux-telephony-deviceinfo", "ข้อมูลโทรศัพท์", "Telephony info", "ข้อมูลเครือข่ายและเครื่อง", "Network and device telephony info");
         add(commTh, commEn, "termux-telephony-cellinfo", "ข้อมูลเซลล์", "Cell info", "ข้อมูลเสาสัญญาณที่เชื่อมต่อ", "Connected cell tower info");
-        add(commTh, commEn, "termux-telephony-call 0812345678", "โทรออก", "Phone call", "เปิดการโทรออกไปยังหมายเลข", "Place a phone call");
+        add(commTh, commEn, "termux-telephony-call NUMBER", "โทรออก", "Phone call", "โทรออกจริง — แก้ NUMBER เป็นเบอร์ปลายทางก่อน", "Places a real call — replace NUMBER with the number first");
 
         String mediaTh = "เสียง กล้อง และสื่อ";
         String mediaEn = "Audio, camera & media";
@@ -253,14 +276,13 @@ public class PlusApiActivity extends PlusBaseActivity {
         add(mediaTh, mediaEn, "termux-speech-to-text", "พูดเป็นข้อความ", "Speech to text", "แปลงเสียงพูดเป็นข้อความ", "Convert speech to text");
         add(mediaTh, mediaEn, "termux-tts-speak \"สวัสดีจาก TermuxPlus\"", "อ่านออกเสียง", "Text to speech", "อ่านข้อความด้วยเสียง", "Speak the given text");
         add(mediaTh, mediaEn, "termux-tts-engines", "เอนจินเสียง", "TTS engines", "ดูเอนจินอ่านออกเสียงที่มี", "List installed TTS engines");
-        add(mediaTh, mediaEn, "termux-media-player play /sdcard/Download/song.mp3", "เล่นสื่อ", "Media player", "เล่น/หยุดไฟล์เสียง", "Play or stop media files");
+        add(mediaTh, mediaEn, "termux-media-player info", "สถานะเครื่องเล่น", "Media player", "ดูสถานะเครื่องเล่น (เล่นไฟล์: termux-media-player play ไฟล์)", "Show player status (play a file: termux-media-player play FILE)");
 
         String netTh = "เครือข่ายและการเชื่อมต่อ";
         String netEn = "Network & connectivity";
         add(netTh, netEn, "termux-wifi-connectioninfo", "ข้อมูล WiFi", "WiFi info", "ข้อมูลการเชื่อมต่อ WiFi ปัจจุบัน", "Current WiFi connection details");
         add(netTh, netEn, "termux-wifi-scaninfo", "สแกน WiFi", "WiFi scan", "สแกน WiFi รอบตัว", "Scan nearby WiFi networks");
-        add(netTh, netEn, "termux-wifi-enable true", "เปิด/ปิด WiFi", "WiFi toggle", "เปิดหรือปิด WiFi (ต้องมีสิทธิ์พิเศษ)", "Enable or disable WiFi (special permission)");
-        add(netTh, netEn, "termux-download https://example.com/file.zip", "ดาวน์โหลด", "Download", "ดาวน์โหลดไฟล์ผ่าน DownloadManager", "Download a file via DownloadManager");
+        add(netTh, netEn, "termux-download -t README https://raw.githubusercontent.com/SPFT-section/TermuxPlus/main/README.md", "ดาวน์โหลด", "Download", "ดาวน์โหลดไฟล์ผ่าน DownloadManager (เปลี่ยน URL ตามต้องการ)", "Download a file via DownloadManager (change the URL as needed)");
 
         String miscTh = "อื่น ๆ";
         String miscEn = "Miscellaneous";
@@ -268,8 +290,6 @@ public class PlusApiActivity extends PlusBaseActivity {
         add(miscTh, miscEn, "termux-clipboard-set \"ข้อความ\"", "เขียนคลิปบอร์ด", "Clipboard set", "คัดลอกข้อความลงคลิปบอร์ด", "Copy text to the clipboard");
         add(miscTh, miscEn, "termux-dialog text -t \"ชื่อ\"", "กล่องโต้ตอบ", "Dialog", "เปิดกล่องกรอกข้อความ/เลือกตัวเลือก", "Show a text or list dialog");
         add(miscTh, miscEn, "termux-location -p network", "ตำแหน่ง", "Location", "ขอตำแหน่งปัจจุบัน", "Request the current location");
-        add(miscTh, miscEn, "termux-wallpaper -f /sdcard/Download/photo.jpg", "วอลเปเปอร์", "Wallpaper", "ตั้งวอลเปเปอร์จากไฟล์", "Set the wallpaper from a file");
-        add(miscTh, miscEn, "termux-job-scheduler --script /data/data/com.termux/files/home/job.sh --period-ms 900000", "ตั้งงานประจำ", "Job scheduler", "รันสคริปต์เป็นระยะผ่าน JobScheduler", "Schedule a script with JobScheduler");
-        add(miscTh, miscEn, "termux-nfc", "NFC", "NFC", "อ่าน/เขียน NFC tag", "Read or write NFC tags");
+        add(miscTh, miscEn, "termux-job-scheduler --pending", "งานที่ตั้งไว้", "Scheduled jobs", "ดูงานที่ตั้งไว้ใน JobScheduler", "List jobs scheduled with JobScheduler");
     }
 }

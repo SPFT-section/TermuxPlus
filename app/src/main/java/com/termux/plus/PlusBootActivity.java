@@ -98,7 +98,8 @@ public class PlusBootActivity extends PlusBaseActivity {
                 Toast.makeText(this, th("เปลี่ยนสิทธิ์ไฟล์ไม่สำเร็จ", "Could not change the file permission"),
                     Toast.LENGTH_SHORT).show();
             }
-            rebuildList();
+            // Rebuild after the switch callback returns, not inside it.
+            listContainer.post(this::rebuildList);
         });
         card.addView(toggle);
 
@@ -157,7 +158,7 @@ public class PlusBootActivity extends PlusBaseActivity {
         }
         PlusSetup.ensureBootDir();
         try {
-            PlusSetup.runInTerminalSession(this, "cd ~/.termux/boot && ls -la && exec bash", th("โฟลเดอร์ boot", "Boot folder"));
+            PlusSetup.runInTerminalSession(this, "cd ~/.termux/boot && ls -la && exec bash", th("โฟลเดอร์ boot", "Boot folder"), false);
         } catch (Exception e) {
             Toast.makeText(this, e.toString(), Toast.LENGTH_LONG).show();
         }

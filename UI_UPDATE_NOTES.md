@@ -142,3 +142,11 @@ UI/UX
 - Permissions: granted counter and a "Grant all missing" button.
 - API playground: search box to filter the 57 commands; Run button is disabled while running.
 - Download tab: larger touch target, details dialog localized (Thai/English).
+
+## v1.0.10 – Buttons that actually work
+
+- Terminal sessions started from buttons (quick actions, add-ons) now stay open after the command ends and print the exit code, so errors are no longer lost.
+- API playground: removed dummy/unsafe examples (fake phone number for SMS/call, WiFi toggle, wallpaper, job scheduler, NFC, notification-channel, nonexistent file paths). Examples now run as-is. SMS/call need a real number (`NUMBER` placeholder is blocked) and ask for confirmation. Output text is selectable.
+- Permissions: removed the misleading Usage-access card, corrected the reasons for Overlay and All-files access, and "Don't ask again" now opens App info instead of a dead Grant button.
+- Settings: removed buttons duplicated elsewhere (battery on Permissions, API repair on Home). External links no longer crash without a browser.
+- Home: SSH quick action sets a password if there is no key and prints the connect command. Boot: switch rebuild no longer runs inside its own callback.

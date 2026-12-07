@@ -41,18 +41,6 @@ public class PlusSettingsActivity extends PlusBaseActivity {
         language.addView(PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_sparkle, th("เปลี่ยนภาษา", "Change language"), v -> chooseLanguage()));
         root.addView(language);
 
-        LinearLayout setup = PlusUi.card(this);
-        setup.addView(PlusUi.heading(this, th("การติดตั้ง", "Installation")));
-        setup.addView(PlusUi.body(this, th(
-            "คำสั่ง termux-* จะพร้อมใช้หลัง bootstrap และ TermuxPlus API ติดตั้งเสร็จ",
-            "termux-* commands are available after the bootstrap and TermuxPlus API are installed."),
-            PlusUi.MUTED));
-        setup.addView(PlusUi.button(this, com.termux.R.drawable.ic_px_check, th("ตรวจสอบ/ซ่อม TermuxPlus API", "Check / repair TermuxPlus API"), v -> {
-            PlusSetup.ensureApiPackage(this, (ok, message) -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
-            Toast.makeText(this, th("กำลังตรวจสอบ...", "Checking..."), Toast.LENGTH_SHORT).show();
-        }));
-        root.addView(setup);
-
         LinearLayout termux = PlusUi.card(this);
         termux.addView(PlusUi.heading(this, th("การตั้งค่า Termux เดิม", "Original Termux settings")));
         termux.addView(PlusUi.body(this, th(
@@ -81,15 +69,9 @@ public class PlusSettingsActivity extends PlusBaseActivity {
         LinearLayout system = PlusUi.card(this);
         system.addView(PlusUi.heading(this, th("ระบบ", "System")));
         system.addView(PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_grid, th("การตั้งค่าแอป", "App info"), v -> {
-            Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:" + getPackageName()));
-            startActivity(intent);
-        }));
-        system.addView(PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_bolt, th("ยกเว้นการประหยัดแบตเตอรี่", "Ignore battery optimization"), v -> {
             try {
-                Intent intent = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    Uri.parse("package:" + getPackageName()));
-                startActivity(intent);
+                startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getPackageName())));
             } catch (Exception e) {
                 Toast.makeText(this, e.toString(), Toast.LENGTH_LONG).show();
             }
@@ -102,8 +84,13 @@ public class PlusSettingsActivity extends PlusBaseActivity {
         about.addView(PlusUi.body(this, th(
             "ซอร์สโค้ดอยู่ภายใต้สัญญาอนุญาต GPLv3 ตาม Termux ต้นฉบับ",
             "Source code is licensed under GPLv3, following upstream Termux."), PlusUi.MUTED));
-        about.addView(PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_folder, th("เปิดโปรเจกต์บน GitHub", "Open GitHub project"), v ->
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/SPFT-section/TermuxPlus")))));
+        about.addView(PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_folder, th("เปิดโปรเจกต์บน GitHub", "Open GitHub project"), v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/SPFT-section/TermuxPlus")));
+            } catch (Exception e) {
+                Toast.makeText(this, "https://github.com/SPFT-section/TermuxPlus", Toast.LENGTH_LONG).show();
+            }
+        }));
         root.addView(about);
     }
 

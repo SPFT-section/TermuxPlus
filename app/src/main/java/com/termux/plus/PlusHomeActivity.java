@@ -146,7 +146,9 @@ public class PlusHomeActivity extends PlusBaseActivity {
         addQuickAction(quick, th("ตั้งค่าพื้นที่เก็บข้อมูล", "Set up shared storage"),
             "termux-setup-storage", th("กำลังตั้งค่าพื้นที่เก็บข้อมูล", "Setting up storage"));
         addQuickAction(quick, th("เปิด SSH server", "Start SSH server"),
-            "pkg install -y openssh && sshd", th("กำลังเปิด SSH", "Starting SSH"));
+            "pkg install -y openssh && { [ -s ~/.ssh/authorized_keys ] || passwd; } && sshd && "
+                + "echo \"SSH พร้อมแล้ว / ready: ssh -p 8022 $(whoami)@<IP>\"",
+            th("กำลังเปิด SSH", "Starting SSH"));
         root.addView(quick);
 
         // ------------------------------------------------------------------ about
@@ -159,7 +161,13 @@ public class PlusHomeActivity extends PlusBaseActivity {
                 + "It replaces the official Termux package (com.termux)."), PlusUi.MUTED));
         about.addView(PlusUi.gap(this, 6));
         Button project = PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_folder, th("เปิดหน้าโปรเจกต์", "Open project page"),
-            v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/SPFT-section/TermuxPlus"))));
+            v -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/SPFT-section/TermuxPlus")));
+                } catch (Exception e) {
+                    Toast.makeText(this, "https://github.com/SPFT-section/TermuxPlus", Toast.LENGTH_LONG).show();
+                }
+            });
         about.addView(project);
         root.addView(about);
 

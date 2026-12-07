@@ -382,7 +382,16 @@ public final class PlusSetup {
      *
      * @throws RuntimeException if the service could not be started.
      */
+    /** Runs the command in a visible terminal session that stays open afterwards so output and errors can be read. */
     public static void runInTerminalSession(Context context, String command, String label) {
+        runInTerminalSession(context, command, label, true);
+    }
+
+    public static void runInTerminalSession(Context context, String command, String label, boolean keepOpen) {
+        if (keepOpen) {
+            command = "(\n" + command + "\n); rc=$?; echo; "
+                + "echo \"[TermuxPlus] exit code $rc — พิมพ์ exit เพื่อปิดเซสชัน / type exit to close\"; exec bash";
+        }
         Intent intent = new Intent(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.ACTION_SERVICE_EXECUTE);
         intent.setClassName(context, "com.termux.app.TermuxService");
         intent.setData(new Uri.Builder().scheme("file").path(PREFIX_BIN + "/bash").build());

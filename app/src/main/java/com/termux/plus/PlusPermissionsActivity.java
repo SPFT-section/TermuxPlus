@@ -114,11 +114,9 @@ public class PlusPermissionsActivity extends PlusBaseActivity {
         addSpecialCard("ตั้งค่าระบบ (ความสว่าง/เสียง)", "Modify system settings",
             "termux-brightness ต้องใช้สิทธิ์นี้", "termux-brightness needs this", "write_settings");
         addSpecialCard("แสดงทับแอปอื่น", "Display over other apps",
-            "termux-toast และ dialog อาจต้องใช้", "termux-toast and dialogs may need this", "overlay");
+            "ให้คำสั่งเบื้องหลังเปิดหน้าต่างขึ้นมาได้ (Android 10+)", "Lets background commands open windows (Android 10+)", "overlay");
         addSpecialCard("เข้าถึงไฟล์ทั้งหมด", "All files access",
-            "สำหรับ termux-storage-get และการอ่านไฟล์นอกบ้าน", "For termux-storage-get and files outside home", "all_files");
-        addSpecialCard("สถิติการใช้งาน", "Usage access",
-            "สำหรับ termux-notification-list และข้อมูลแอป", "For termux-notification-list and app info", "usage");
+            "อ่าน/เขียนไฟล์ในที่เก็บข้อมูลร่วม (/sdcard)", "Read and write files in shared storage (/sdcard)", "all_files");
         addSpecialCard("เข้าถึงการแจ้งเตือน", "Notification access",
             "termux-notification-list ต้องเปิดในหน้านี้", "termux-notification-list requires this", "notification_listener");
         addSpecialCard("ยกเว้นการประหยัดแบตเตอรี่", "Ignore battery optimizations",
@@ -244,5 +242,29 @@ public class PlusPermissionsActivity extends PlusBaseActivity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         buildList();
+        // After "Don't ask again" Android shows no dialog and the Grant button looks dead.
+        // Send the user to app settings instead.
+        boolean blocked = false;
+        for (int i = 0; i < permissions.length && i < grantResults.length; i++) {
+            if (grantResults[i] != PackageManager.PERMISSION_GRANTED
+                && !"android.permission.POST_NOTIFICATIONS".equals(permissions[i])
+                && !shouldShowRequestPermissionRationale(permissions[i])) {
+                blocked = true;
+            }
+        }
+        if (blocked && Build.VERSION.SDK_INT >= 23) {
+            new AlertDialog.Builder(this)
+                .setTitle(th("ต้องเปิดสิทธิ์ในตั้งค่าระบบ", "Enable it in system settings"))
+                .setMessage(th("Android จะไม่ถามสิทธิ์นี้อีก เปิดหน้าตั้งค่าแอป > สิทธิ์ แล้วอนุญาตด้วยตัวเอง",
+                    "Android will not ask again. Open App info > Permissions and allow it manually."))
+                .setPositiveButton(th("เปิดตั้งค่าแอป", "Open app info"), (d, w) -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName())));
+                    } catch (Exception ignored) { }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+        }
     }
 }
