@@ -1,5 +1,6 @@
 package com.termux.plus;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -37,6 +38,9 @@ public class PlusGitHubRepoActivity extends PlusGitHubBase {
         code.addView(PlusUi.twoButtons(this,
             PlusUi.secondaryButton(this, th("ข้อมูล", "Info"), v -> task(this::info)),
             PlusUi.secondaryButton(this, "Branches", v -> task(this::branches))));
+        code.addView(PlusUi.twoButtons(this,
+            PlusUi.button(this, th("ไฟล์ใน repo", "Browse files"), v -> openFiles()),
+            PlusUi.secondaryButton(this, th("แก้ไฟล์ในเครื่อง", "Edit local file"), v -> editLocal())));
         code.addView(PlusUi.twoButtons(this,
             PlusUi.secondaryButton(this, "Commits", v -> task(this::commits)),
             PlusUi.secondaryButton(this, th("เปลี่ยน branch", "Set branch"), v -> ask("branch", "main", branch, false, b -> { if (!b.isEmpty()) { branch = b; show("branch = " + b); } }))));
@@ -312,6 +316,22 @@ public class PlusGitHubRepoActivity extends PlusGitHubBase {
             if (s[0].equalsIgnoreCase("GET")) task(() -> PlusGitHubActivity.pretty(PlusGitHub.get(this, s[1])));
             else ask("JSON body", "{}", "", false, body -> task(() ->
                 PlusGitHubActivity.pretty(PlusGitHub.request(this, s[0].toUpperCase(), s[1], body.isEmpty() ? null : body))));
+        });
+    }
+
+    private void openFiles() {
+        Intent it = new Intent(this, PlusGitHubFilesActivity.class);
+        it.putExtra("repo", repo);
+        it.putExtra("branch", branch);
+        startActivity(it);
+    }
+
+    private void editLocal() {
+        ask(th("ไฟล์ในเครื่อง", "Local file"), "~/file.txt", "", false, p -> {
+            if (p.isEmpty()) return;
+            Intent it = new Intent(this, PlusCodeEditorActivity.class);
+            it.putExtra("local", PlusCodeEditorActivity.resolveLocal(p));
+            startActivity(it);
         });
     }
 }
