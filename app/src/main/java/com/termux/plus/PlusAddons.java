@@ -19,7 +19,7 @@ import java.util.concurrent.Executors;
 /**
  * TermuxPlus add-ons. An add-on is published as a GitHub pre-release of this repository
  * (tag {@code addon-opencode-v<version>}) that carries a pinned, checksum-verifying installer
- * script. Pre-releases are skipped by {@code /releases/latest}, so they never interfere with
+ * script that downloads the official OpenCode release (github.com/anomalyco/opencode). Pre-releases are skipped by {@code /releases/latest}, so they never interfere with
  * {@link PlusUpdater}.
  *
  * <p>Installing runs the release's installer in a visible Termux session, so progress and
@@ -37,6 +37,8 @@ public final class PlusAddons {
     private static final String INSTALLER_ASSET = "install-opencode-v2.sh";
 
     public static final String OPENCODE_BINARY = PlusSetup.PREFIX_BIN + "/opencode";
+    /** Where the official (glibc) OpenCode program lives; {@link #OPENCODE_BINARY} is its launcher. */
+    public static final String OPENCODE_LIBDIR = PlusSetup.PREFIX + "/lib/opencode";
     public static final String OPENCODE_MARKER =
         PlusSetup.PREFIX + "/etc/termuxplus/addons/opencode-v2.version";
 
@@ -101,8 +103,8 @@ public final class PlusAddons {
     }
 
     public static String uninstallCommand() {
-        return "rm -f '" + OPENCODE_BINARY + "' '" + OPENCODE_MARKER + "'"
-            + " && echo 'OpenCode v2 removed. Chats and settings were kept.'";
+        return "rm -rf '" + OPENCODE_LIBDIR + "' && rm -f '" + OPENCODE_BINARY + "' '" + OPENCODE_MARKER + "'"
+            + " && echo 'OpenCode removed. Chats and settings were kept.'";
     }
 
     // ------------------------------------------------------------------------------------

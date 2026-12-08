@@ -21,7 +21,7 @@ API Playground และ Boot Manager ที่ใช้งานง่ายข
   - API Playground เรียกคำสั่ง `termux-*` แล้วดูผลลัพธ์ในแอป
   - Boot Manager สร้าง/เปิด-ปิด/ทดสอบ/ลบสคริปต์
   - สลับภาษาไทย/อังกฤษได้ (ตามระบบเป็นค่าเริ่มต้น)
-  - **ส่วนเสริม (Add-ons)**: ติดตั้ง/อัปเดต/ถอน [OpenCode v2](https://github.com/anomalyco/opencode) ได้ในแอปด้วยการกดครั้งเดียว
+  - **ส่วนเสริม (Add-ons)**: ติดตั้ง/อัปเดต/ถอน [OpenCode v2 (รุ่นทางการ)](https://github.com/anomalyco/opencode) ได้ในแอปด้วยการกดครั้งเดียว
   - **ไฮไลต์โค้ด**: เปิด/ปิดสีโค้ดใน nano และ vim จากหน้า Add-ons (เขียนเฉพาะบล็อกของ TermuxPlus ใน `~/.nanorc` / `~/.vimrc`)
   - **เติมโค้ดอัตโนมัติและแนะนำโค้ด**: vim มีรายการแนะนำเด้งขึ้นขณะพิมพ์ (Tab เลือก, Enter ยอมรับ) เชลล์เติมคำสั่งด้วย Tab (bash-completion) และค้นประวัติด้วยลูกศรขึ้น/ลง เปิด/ปิดได้จากหน้า Add-ons
   - คำสั่งด่วน: อัปเดตแพ็กเกจ, ติดตั้งเครื่องมือพื้นฐาน, ตั้งค่า storage, เปิด SSH
@@ -53,22 +53,25 @@ APK ที่ build จาก CI เป็น **debug signing** เหมาะ�
 
 ## ส่วนเสริม: OpenCode v2
 
-ผู้ช่วยเขียนโค้ดด้วย AI ในเทอร์มินัล เป็น binary แบบ native สำหรับ Android arm64 (ไม่ต้องใช้ PRoot/glibc)
+ผู้ช่วยเขียนโค้ดด้วย AI ในเทอร์มินัล ตัวติดตั้งโหลด **รุ่นทางการ** จาก
+[anomalyco/opencode](https://github.com/anomalyco/opencode) โดยตรง (ไม่มีการเก็บไฟล์ซ้ำใน repo นี้)
+รุ่นทางการเป็น Linux/glibc arm64 จึงรันผ่าน `glibc-runner` ของ Termux (ตัวติดตั้งลงให้อัตโนมัติถ้ายังไม่มี)
 
 - **ในแอป:** หน้า Home → **ส่วนเสริม** → OpenCode v2 → ติดตั้ง แล้วรันคำสั่ง `opencode`
 - **ใน Terminal:** ใช้คำสั่งจากหน้า Release ของ add-on (tag `addon-opencode-v<รุ่น>`)
-- ต้องใช้ Android 9 ขึ้นไป และมีพื้นที่ว่างประมาณ 450 MB ระหว่างติดตั้ง
-- ตัวติดตั้งตรวจ SHA-256 ของไฟล์ที่ดาวน์โหลดทุกครั้ง ถอนการติดตั้งแล้วข้อมูลแชท/การตั้งค่ายังอยู่
+- ต้องใช้ Android 9 ขึ้นไป และมีพื้นที่ว่างประมาณ 700 MB ระหว่างติดตั้ง
+- ตัวติดตั้งตรวจ SHA-256 (ตาม `SHA256SUMS` ของ release ทางการ) ทุกครั้ง และทดสอบรัน `opencode --version`
+  ก่อนแทนที่ของเดิม ถ้ารันไม่ได้จะไม่เปลี่ยนอะไร; ถอนการติดตั้งแล้วข้อมูลแชท/การตั้งค่ายังอยู่
 
-Add-on เผยแพร่เป็น **pre-release** (เพื่อไม่ให้ตัวอัปเดตของแอปสับสนกับรุ่นแอปจริง) สร้างอัตโนมัติด้วย
-`.github/workflows/addon-opencode-v2.yml`: ดึง build จาก
-[murafdev/opencode-termux](https://github.com/murafdev/opencode-termux), ตรวจ SHA-256 และลายเซ็น cosign
-แล้วเผยแพร่ซ้ำแบบไฟล์เดิมทุกไบต์ ดู `addons/opencode-v2/NOTICE.txt` สำหรับลิขสิทธิ์
+Add-on เผยแพร่เป็น **pre-release** (เพื่อไม่ให้ตัวอัปเดตของแอปสับสนกับรุ่นแอปจริง) สร้างด้วย
+`.github/workflows/addon-opencode-v2.yml` ซึ่งอ่าน SHA-256 จาก release ทางการแล้วผูกเข้ากับสคริปต์ติดตั้งเล็ก ๆ
+ดู `addons/opencode-v2/NOTICE.txt` สำหรับลิขสิทธิ์
 
 ออก add-on รุ่นใหม่ (เมื่อ upstream ออกรุ่นใหม่):
 
 ```bash
-git tag addon-opencode-v2.4.3 && git push origin addon-opencode-v2.4.3
+git tag addon-opencode-v2.4.6 && git push origin addon-opencode-v2.4.6
+# หรือรัน workflow เองโดยเว้น tag ว่าง = ใช้รุ่นล่าสุดของทางการ
 ```
 
 ## Qwen AI บนเครื่อง (Qwen2.5-Coder 1.5B)

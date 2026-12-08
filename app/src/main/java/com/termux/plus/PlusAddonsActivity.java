@@ -86,8 +86,8 @@ public class PlusAddonsActivity extends PlusBaseActivity {
         root.addView(card);
 
         root.addView(PlusUi.body(this, th(
-            "OpenCode ใช้พื้นที่ประมาณ 200 MB และต้องใช้ Android 9 ขึ้นไป ข้อมูลแชทและการตั้งค่าจะไม่ถูกลบเมื่อถอนการติดตั้ง",
-            "OpenCode needs about 200 MB and Android 9 or newer. Chats and settings are kept when you uninstall."),
+            "โหลดรุ่นทางการจาก anomalyco/opencode (รันผ่าน glibc-runner) ใช้พื้นที่ประมาณ 700 MB ระหว่างติดตั้ง และต้องใช้ Android 9 ขึ้นไป ข้อมูลแชทและการตั้งค่าจะไม่ถูกลบเมื่อถอนการติดตั้ง",
+            "Downloads the official build from anomalyco/opencode (runs through glibc-runner). Needs about 700 MB while installing and Android 9 or newer. Chats and settings are kept when you uninstall."),
             PlusUi.MUTED));
 
         // ------------------------------------------------------------------ code highlighting
