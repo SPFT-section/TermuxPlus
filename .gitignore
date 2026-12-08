@@ -12,3 +12,6 @@ local.properties
 app/src/main/cpp/bootstrap-*.zip
 app/src/main/assets/termuxplus/termux-api.deb
 */src/main/jniLibs/
+
+__pycache__/
+*.pyc

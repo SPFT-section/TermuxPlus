@@ -27,6 +27,14 @@ public class PlusAddonsActivity extends PlusBaseActivity {
     private Button completeEnable;
     private Button completeDisable;
 
+    private TextView qwenStatus;
+    private Button qwenSetup;
+    private Button qwenStart;
+    private Button qwenStop;
+    private Button qwenChat;
+    private Button qwenRemove;
+    private Button qwenDeleteModel;
+
     private PlusAddons.Release latest;
     private boolean loading;
 
@@ -126,6 +134,40 @@ public class PlusAddonsActivity extends PlusBaseActivity {
         ac.addView(completeDisable);
         root.addView(ac);
 
+        // ------------------------------------------------------------------ Qwen AI (on-device)
+        root.addView(PlusUi.gap(this, 8));
+        LinearLayout qw = PlusUi.card(this);
+        qw.addView(PlusUi.heading(this, th("Qwen AI บนเครื่อง", "Qwen AI on this device")));
+        qw.addView(PlusUi.body(this, th(
+            "โมเดล Qwen2.5-Coder 1.5B (q4_k_m) รันในเครื่องด้วย llama.cpp ไม่ส่งโค้ดออกอินเทอร์เน็ต "
+                + "ติดตั้งแล้วใช้คำสั่ง qwenai commit / review / pr / ask / chat ในเทอร์มินัล",
+            "Qwen2.5-Coder 1.5B (q4_k_m) runs locally through llama.cpp, so your code never leaves the phone. "
+                + "After installing, use qwenai commit / review / pr / ask / chat in the terminal."), PlusUi.MUTED));
+        qwenStatus = PlusUi.body(this, "", PlusUi.MUTED);
+        qw.addView(qwenStatus);
+        qw.addView(PlusUi.gap(this, 8));
+        qwenSetup = PlusUi.button(this, com.termux.R.drawable.ic_px_plus, "", v -> onQwenSetupClicked());
+        qwenStart = PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_bolt,
+            th("เริ่มโมเดล", "Start model"), v -> runInTerminal(PlusQwen.startCommand(), th("กำลังเปิด Qwen AI", "Starting Qwen AI")));
+        qwenStop = PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_folder,
+            th("หยุดโมเดล (คืน RAM)", "Stop model (free RAM)"), v -> runInTerminal(PlusQwen.stopCommand(), th("กำลังปิด Qwen AI", "Stopping Qwen AI")));
+        qwenChat = PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_terminal,
+            th("คุยกับโมเดล", "Chat with the model"), v -> runInTerminal(PlusQwen.chatCommand(), "Qwen AI"));
+        qwenRemove = PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_folder,
+            th("ถอนการติดตั้ง", "Uninstall"), v -> confirmQwenUninstall());
+        qwenDeleteModel = PlusUi.secondaryButton(this, com.termux.R.drawable.ic_px_folder,
+            th("ลบไฟล์โมเดล", "Delete model file"), v -> confirmQwenDeleteModel());
+        qw.addView(qwenSetup);
+        qw.addView(PlusUi.twoButtons(this, qwenStart, qwenStop));
+        qw.addView(qwenChat);
+        qw.addView(PlusUi.twoButtons(this, qwenRemove, qwenDeleteModel));
+        root.addView(qw);
+        root.addView(PlusUi.body(this, th(
+            "ต้องใช้พื้นที่ราว 1.5 GB (โมเดลราว 1 GB) และ RAM ว่างราว 2 GB ถ้าเครื่องค้างให้กด หยุดโมเดล "
+                + "ดาวน์โหลดโมเดลใหม่ได้ต่อจากที่หลุดเมื่อสั่งซ้ำ",
+            "Needs about 1.5 GB of storage (the model is ~1 GB) and about 2 GB of free RAM. Press Stop model if the "
+                + "phone slows down. An interrupted model download resumes when you run it again."), PlusUi.MUTED));
+
         renderState();
         loadLatest();
     }
@@ -214,6 +256,79 @@ public class PlusAddonsActivity extends PlusBaseActivity {
         openButton.setEnabled(present);
         removeButton.setEnabled(present);
         notesButton.setEnabled(latest != null);
+        renderQwen();
+    }
+
+    private void renderQwen() {
+        if (qwenStatus == null) return;
+        boolean helper = PlusQwen.isInstalled();
+        boolean model = PlusQwen.isModelInstalled();
+        boolean partial = !model && PlusQwen.isModelPartial();
+        String modelText = model
+            ? th("พร้อมใช้ (", "ready (") + PlusSetup.humanSize(PlusQwen.modelSize()) + ")"
+            : partial ? th("ดาวน์โหลดค้างอยู่ สั่งซ้ำเพื่อโหลดต่อ", "partial download, run again to resume")
+            : th("ยังไม่มี", "not downloaded");
+        qwenStatus.setText(
+            th("ตัวช่วย: ", "Helper: ") + (helper ? th("ติดตั้งแล้ว", "installed") : th("ยังไม่ได้ติดตั้ง", "not installed"))
+            + "\nllama.cpp: " + (PlusQwen.isLlamaServerInstalled() ? th("ติดตั้งแล้ว", "installed") : th("ยังไม่ได้ติดตั้ง", "not installed"))
+            + th("\nโมเดล: ", "\nModel: ") + modelText);
+        qwenStatus.setTextColor(helper && model ? PlusUi.GREEN : PlusUi.MUTED);
+        qwenSetup.setEnabled(true);
+        qwenSetup.setText(!helper ? th("ติดตั้งและโหลดโมเดล", "Install and download model")
+            : model ? th("ติดตั้งตัวช่วยซ้ำ / อัปเดต", "Reinstall / update helper")
+            : th("โหลดโมเดลต่อ", "Download model"));
+        boolean ready = helper && model && PlusQwen.isLlamaServerInstalled();
+        qwenStart.setEnabled(ready);
+        qwenStop.setEnabled(helper);
+        qwenChat.setEnabled(ready);
+        qwenRemove.setEnabled(helper);
+        qwenDeleteModel.setEnabled(model || partial);
+    }
+
+    private void onQwenSetupClicked() {
+        if (Build.VERSION.SDK_INT < 28 || !"arm64-v8a".equals(Build.SUPPORTED_ABIS[0])) {
+            Toast.makeText(this, th("Qwen AI ต้องใช้เครื่อง arm64 และ Android 9 ขึ้นไป",
+                "Qwen AI needs an arm64 device on Android 9 or newer"), Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!PlusSetup.isBootstrapInstalled()) {
+            Toast.makeText(this, th("ติดตั้ง Termux ก่อนโดยเปิด Terminal หนึ่งครั้ง",
+                "Open Terminal once to finish the bootstrap install first"), Toast.LENGTH_LONG).show();
+            return;
+        }
+        qwenSetup.setEnabled(false);
+        PlusQwen.installFiles(this, (ok, message) -> {
+            if (isFinishing() || isDestroyed()) return;
+            renderQwen();
+            if (!ok) {
+                Toast.makeText(this, th("ติดตั้งตัวช่วยไม่สำเร็จ: ", "Could not install the helper: ") + message,
+                    Toast.LENGTH_LONG).show();
+                return;
+            }
+            runInTerminal(PlusQwen.setupCommand(), th("กำลังติดตั้ง Qwen AI", "Installing Qwen AI"));
+        });
+    }
+
+    private void confirmQwenUninstall() {
+        new AlertDialog.Builder(this)
+            .setTitle(th("ถอนการติดตั้ง Qwen AI?", "Uninstall Qwen AI?"))
+            .setMessage(th("ลบคำสั่ง qwenai ออก ไฟล์โมเดลยังอยู่ (ลบแยกได้)",
+                "This removes the qwenai command. The model file is kept (delete it separately)."))
+            .setPositiveButton(th("ถอนการติดตั้ง", "Uninstall"),
+                (d, w) -> runInTerminal(PlusQwen.uninstallCommand(), th("กำลังถอน Qwen AI", "Removing Qwen AI")))
+            .setNegativeButton(th("ยกเลิก", "Cancel"), null)
+            .show();
+    }
+
+    private void confirmQwenDeleteModel() {
+        new AlertDialog.Builder(this)
+            .setTitle(th("ลบไฟล์โมเดล?", "Delete the model file?"))
+            .setMessage(th("ลบไฟล์ GGUF (ราว 1 GB) ถ้าจะใช้อีกต้องดาวน์โหลดใหม่",
+                "This deletes the ~1 GB GGUF file. You will need to download it again to use Qwen AI."))
+            .setPositiveButton(th("ลบ", "Delete"),
+                (d, w) -> runInTerminal(PlusQwen.deleteModelCommand(), th("กำลังลบโมเดล", "Deleting the model")))
+            .setNegativeButton(th("ยกเลิก", "Cancel"), null)
+            .show();
     }
 
     private void onInstallClicked() {

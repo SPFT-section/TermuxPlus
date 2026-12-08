@@ -71,6 +71,16 @@ Add-on เผยแพร่เป็น **pre-release** (เพื่อไม�
 git tag addon-opencode-v2.4.3 && git push origin addon-opencode-v2.4.3
 ```
 
+## Qwen AI บนเครื่อง (Qwen2.5-Coder 1.5B)
+
+โมเดลโค้ด Qwen2.5-Coder 1.5B (GGUF q4_k_m) รันในเครื่องด้วย llama.cpp ไม่ส่งโค้ดออกอินเทอร์เน็ต
+
+- **ในแอป:** Home → **ส่วนเสริม** → **Qwen AI บนเครื่อง** → ติดตั้งและโหลดโมเดล (โหลดต่อได้ถ้าหลุด)
+- **คำสั่งใน Terminal:** `qwenai pull | start | stop | status | chat | ask "คำถาม"`
+- **งาน Git:** `git add <ไฟล์>` แล้ว `qwenai review` / `qwenai commit` (ถามยืนยันก่อน commit) / `qwenai pr main` — ไม่ push เอง
+- ใช้พื้นที่ราว 1.5 GB และ RAM ว่างราว 2 GB ต้องใช้เครื่อง arm64 และ Android 9 ขึ้นไป
+- โค้ด Python อยู่ใน `app/src/main/assets/qwenai/` (แพ็กมากับ APK) ทดสอบด้วย `addons/qwenai/tests/run.sh`
+
 ## Build เอง
 
 ต้องมี JDK 21, Android SDK 36, NDK 29.0.14206865 และ `dpkg-deb` (สำหรับแพ็กเกจ API)
@@ -96,7 +106,7 @@ api/            Termux:API เดิม แปลงเป็น library module
 boot/           Termux:Boot เดิม แปลงเป็น library module
 termux-shared/  โค้ดร่วมของ Termux (แก้ให้ API ใช้ context ของแอปเอง)
 tools/          สคริปต์ดาวน์โหลด+patch .deb ของ termux-api
-addons/         เทมเพลตตัวติดตั้งของ add-on (ใช้โดย workflow ที่ออก release)
+addons/         เทมเพลตตัวติดตั้งของ add-on (ใช้โดย workflow ที่ออก release) + addons/qwenai (เอกสาร/เทสต์ของ Qwen AI)
 ```
 
 ### จุดที่แก้จาก upstream
