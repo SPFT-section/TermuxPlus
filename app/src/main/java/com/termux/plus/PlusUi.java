@@ -73,6 +73,12 @@ public final class PlusUi {
         return new PixelBox(fill, stroke, dp(context, 2));
     }
 
+    /** Adds touch feedback to a flat background. */
+    public static Drawable pressable(Drawable background) {
+        return new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x5500E5FF), background, null);
+    }
+
     private static final class PixelBox extends Drawable {
         private final Paint fillPaint = new Paint();
         private final Paint borderPaint = new Paint();
@@ -266,7 +272,7 @@ public final class PlusUi {
         int padH = dp(context, 14);
         int padV = dp(context, 9);
         button.setPadding(padH, padV, padH, padV);
-        button.setBackground(shape(ACCENT, ACCENT, 3, context));
+        button.setBackground(pressable(shape(ACCENT, ACCENT, 3, context)));
         button.setMinHeight(0);
         button.setMinimumHeight(0);
         button.setStateListAnimator(null);
@@ -280,7 +286,7 @@ public final class PlusUi {
 
     public static Button secondaryButton(Context context, String text, View.OnClickListener listener) {
         Button button = button(context, text, listener);
-        button.setBackground(shape(0xFF111833, BORDER, 3, context));
+        button.setBackground(pressable(shape(0xFF111833, BORDER, 3, context)));
         button.setTextColor(TEXT);
         return button;
     }

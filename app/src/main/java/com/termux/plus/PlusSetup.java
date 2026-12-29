@@ -143,6 +143,9 @@ public final class PlusSetup {
     }
 
     private static final class StreamCollector extends Thread {
+        /** Keep only this much, so a chatty command cannot exhaust the app's memory. */
+        private static final int LIMIT = 256 * 1024;
+        private volatile boolean truncated;
         private final InputStream input;
         private final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
 
@@ -157,14 +160,18 @@ public final class PlusSetup {
             int read;
             try {
                 while ((read = input.read(chunk)) != -1) {
-                    buffer.write(chunk, 0, read);
+                    // Keep draining after the limit, or the process would block on a full pipe.
+                    int room = LIMIT - buffer.size();
+                    if (room > 0) buffer.write(chunk, 0, Math.min(room, read));
+                    if (read > room) truncated = true;
                 }
             } catch (IOException ignored) {
             }
         }
 
         String get() {
-            return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
+            String text = new String(buffer.toByteArray(), StandardCharsets.UTF_8);
+            return truncated ? text + "\n… (ตัดผลลัพธ์ / output truncated)" : text;
         }
     }
 

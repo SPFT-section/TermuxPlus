@@ -49,7 +49,9 @@ public abstract class PlusGitHubBase extends PlusBaseActivity {
             String r;
             try { r = work.call(); } catch (Exception e) { r = e.toString(); }
             final String out = r;
-            runOnUiThread(() -> show(out));
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) show(out);
+            });
         });
     }
 

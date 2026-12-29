@@ -81,11 +81,17 @@ public class PlusApiActivity extends PlusBaseActivity {
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
-            @Override public void afterTextChanged(Editable s) { renderList(s.toString()); }
+            @Override public void afterTextChanged(Editable s) {
+                // Wait for a pause in typing before rebuilding every card.
+                listContainer.removeCallbacks(pendingSearch);
+                pendingSearch = () -> renderList(s.toString());
+                listContainer.postDelayed(pendingSearch, 200);
+            }
         });
     }
 
     private LinearLayout listContainer;
+    private Runnable pendingSearch;
 
     private boolean matches(ApiItem item, String query) {
         if (query.isEmpty()) return true;
@@ -125,6 +131,7 @@ public class PlusApiActivity extends PlusBaseActivity {
         command.setTypeface(Typeface.MONOSPACE);
         card.addView(command);
         card.addView(PlusUi.body(this, th(item.descTh, item.descEn), PlusUi.MUTED));
+        card.setBackground(PlusUi.pressable(card.getBackground()));
         card.setOnClickListener(v -> showRunDialog(item));
         return card;
     }
@@ -209,6 +216,7 @@ public class PlusApiActivity extends PlusBaseActivity {
 
     private void execute(String command, final View runButton, final TextView output) {
         runButton.setEnabled(false);
+        runButton.setAlpha(0.5f);
         output.setText(th("กำลังรัน...", "Running..."));
         new Thread(() -> {
             PlusSetup.CommandResult result = PlusSetup.runCommand(45,
@@ -217,7 +225,9 @@ public class PlusApiActivity extends PlusBaseActivity {
             if (text.isEmpty()) text = th("(ไม่มีผลลัพธ์) exit code ", "(no output) exit code ") + result.exitCode;
             final String finalText = text;
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 output.setText(finalText);
+                runButton.setAlpha(1f);
                 runButton.setEnabled(true);
             });
         }, "TermuxPlusApiRun").start();
