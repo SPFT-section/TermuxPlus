@@ -8,19 +8,40 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+# A newer push to the same branch/PR cancels the older run; tag builds are never cancelled.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check tag matches versionName
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          v=$(sed -n 's/^ *versionName "\([^"]*\)".*/\1/p' app/build.gradle)
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $v"
+            exit 1
+          fi
+
+      - name: Qwen AI add-on tests
+        run: bash addons/qwenai/tests/run.sh
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
+
+      - name: Cache Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       # ubuntu-latest already ships the Android SDK and cmdline-tools; installing
       # android-actions/setup-android on top of them is unnecessary and currently breaks
@@ -29,7 +50,6 @@ jobs:
         run: |
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"
 
@@ -39,7 +59,7 @@ jobs:
       - name: Build debug APK
         run: |
           set -o pipefail
-          if ! ./gradlew :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log; then
+          if ! ./gradlew :app:assembleDebug --stacktrace 2>&1 | tee build.log; then
             # Surface the real compiler/Gradle error as an annotation so it is visible without
             # downloading the raw log.
             msg=$(grep -E "error:|error: |What went wrong|Execution failed|AAPT|Resource|cannot find symbol|symbol:|location:" -A2 build.log | head -40 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
@@ -47,24 +67,41 @@ jobs:
             exit 1
           fi
 
+      # The in-app updater only accepts a release asset whose name contains "arm64".
+      - name: Name APK and write checksum
+        run: |
+          cd app/build/outputs/apk/debug
+          name="TermuxPlus-arm64-v8a.apk"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then name="TermuxPlus-${GITHUB_REF_NAME}-arm64-v8a.apk"; fi
+          mv ./*.apk "$name"
+          sha256sum "$name" > SHA256SUMS
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TermuxPlus-arm64-debug
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/debug/SHA256SUMS
           if-no-files-found: error
 
-      # The in-app updater only accepts a release asset whose name contains "arm64".
-      - name: Name APK for the in-app updater
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          cd app/build/outputs/apk/debug
-          mv ./*.apk "TermuxPlus-${GITHUB_REF_NAME}-arm64-v8a.apk"
+  # Only this job can write to the repository.
+  release:
+    needs: apk
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: TermuxPlus-arm64-debug
+          path: dist
 
       - name: Publish release asset
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/debug/*.apk
-          overwrite: true
+          files: dist/*
+          overwrite_files: true
+          fail_on_unmatched_files: true
           generate_release_notes: true
